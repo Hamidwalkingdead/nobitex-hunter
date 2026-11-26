@@ -1,0 +1,95 @@
+"""Read-only multi-market opportunity scanner for Nobitex paper trading."""
+from __future__ import annotations
+import json
+import argparse
+from market_data import fetch_all_stats, fetch_orderbook, fetch_closed_ohlcv, select_candidates
+from opportunity import evaluate_opportunity
+
+
+def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
+              buy_fee=0.0025, sell_fee=0.0025,
+              buy_slippage=0.0005, sell_slippage=0.0005,
+              take_profit=0.012, min_net_return=0.002):
+    markets = fetch_all_stats()
+    prices = {
+        name: {"bid": row["bid"], "ask": row["ask"], "spread": row["spread"]}
+        for name, row in markets.items()
+    }
+    candidates = select_candidates(markets, limit=top_n, max_spread=max_spread)
+    ranked = []
+    errors = []
+
+    for row in candidates:
+        market = row["market"]
+        try:
+            book = fetch_orderbook(market)
+            if not book["bids"] or not book["asks"]:
+                raise ValueError("empty orderbook")
+            best_bid = float(book["bids"][0][0])
+            best_ask = float(book["asks"][0][0])
+            candles = fetch_closed_ohlcv(market, interval_minutes=5)
+            closes = [c["close"] for c in candles]
+            volumes = [c["volume"] for c in candles]
+            result = evaluate_opportunity(
+                closes, volumes, best_bid, best_ask,
+                book["bids"], book["asks"], trade_notional,
+                buy_fee=buy_fee, sell_fee=sell_fee,
+                buy_slippage=buy_slippage, sell_slippage=sell_slippage,
+                take_profit=take_profit, max_spread=max_spread,
+                min_net_return=min_net_return
+            )
+            ranked.append({
+                "market": market,
+                "volume_dst": row["volume_dst"],
+                "score": result["score"],
+                "eligible": result["eligible"],
+                "reasons": result["reasons"],
+                "bid": best_bid,
+                "ask": best_ask,
+                "spread": result["spread"],
+                "rsi": result["rsi"],
+                "momentum_3": result["momentum_3"],
+                "momentum_6": result["momentum_6"],
+                "volume_ratio": result["volume_ratio"],
+                "volatility": result["volatility"],
+                "bid_depth": result["bid_depth"],
+                "ask_depth": result["ask_depth"],
+                "expected_net_return": result["expected_net_return"],
+                "expected_net_profit": result["expected_net_profit"],
+                "candle_count": len(candles),
+            })
+        except Exception as exc:
+            errors.append({"market": market, "error": str(exc)[:180]})
+
+    ranked.sort(key=lambda item: (item["eligible"], item["score"], item["volume_dst"]), reverse=True)
+    return {
+        "market_count": len(markets),
+        "candidate_count": len(candidates),
+        "ranked": ranked,
+        "eligible_count": sum(1 for item in ranked if item["eligible"]),
+        "errors": errors,
+        "prices": prices,
+        "mode": "READ_ONLY_PAPER_SCAN",
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Read-only Nobitex opportunity scanner")
+    parser.add_argument("--trade-size", type=float, default=10_000_000)
+    parser.add_argument("--top", type=int, default=15)
+    parser.add_argument("--max-spread", type=float, default=0.004)
+    parser.add_argument("--min-net-return", type=float, default=0.002)
+    args = parser.parse_args()
+    if args.trade_size <= 0 or args.top < 1:
+        parser.error("trade-size and top must be positive")
+    result = scan_once(
+        trade_notional=args.trade_size,
+        top_n=args.top,
+        max_spread=args.max_spread,
+        min_net_return=args.min_net_return,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+if __name__ == "__main__":
+    main()
