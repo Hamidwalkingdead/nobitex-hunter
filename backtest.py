@@ -72,7 +72,7 @@ def _net_trigger_price(entry, target_return, buy_fee, sell_fee,
 def backtest_market(candles, market="unknown", initial_balance=100_000_000,
                     trade_size=10_000_000, buy_fee=0.0025, sell_fee=0.0025,
                     spread_rate=0.004, slippage_rate=0.0005,
-                    stop_net_return=-0.008, take_net_return=0.012,
+                    stop_net_return=-0.02, take_net_return=0.012,
                     max_hold_candles=36, cooldown_candles=6,
                     max_daily_loss_ratio=0.02, max_consecutive_losses=3):
     """Replay one market; enter next candle open, use stop-first intrabar fills."""
@@ -222,6 +222,9 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
         "assumptions": {
             "spread_rate": spread_rate, "slippage_rate": slippage_rate,
             "buy_fee": buy_fee, "sell_fee": sell_fee,
+            "stop_net_return": stop_net_return,
+            "take_net_return": take_net_return,
+            "max_hold_candles": max_hold_candles,
             "entry_fill": "next_candle_open",
             "intrabar_priority": "stop_loss_before_take_profit",
             "historical_orderbook_available": False,
