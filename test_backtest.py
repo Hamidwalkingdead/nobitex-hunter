@@ -167,6 +167,53 @@ class BacktestTests(unittest.TestCase):
         realized_loss_ratio = abs(result["net_profit"]) / 100_000_000
         self.assertGreater(result["max_drawdown"], realized_loss_ratio)
 
+    def test_breakout_signal_family(self):
+        from unittest.mock import patch
+        from backtest import _signal
+        closes = [100 + i * 0.1 for i in range(60)]
+        params = {
+            "strategy_type": "breakout", "ema_fast": 10, "ema_slow": 20,
+            "rsi_min": 50, "rsi_max": 80, "momentum3_min": 0,
+            "momentum6_min": 0, "volume_ratio_min": 1,
+            "volatility_min": 0, "volatility_max": 0.1,
+            "breakout_lookback": 10, "breakout_buffer": 0,
+        }
+        with patch("backtest.ema", side_effect=[106, 105]), \
+             patch("backtest.rsi_wilder", return_value=60):
+            self.assertTrue(_signal(closes, [100] * 60, params))
+
+    def test_mean_reversion_signal_family(self):
+        from unittest.mock import patch
+        from backtest import _signal
+        closes = [100] * 59 + [90]
+        params = {
+            "strategy_type": "mean_reversion", "ema_fast": 10, "ema_slow": 20,
+            "mean_reversion_zscore": 1, "mean_reversion_rsi_max": 30,
+            "volume_ratio_min": 1, "volatility_min": 0, "volatility_max": 1,
+        }
+        with patch("backtest.ema", side_effect=[110, 105]), \
+             patch("backtest.rsi_wilder", return_value=25):
+            self.assertTrue(_signal(closes, [100] * 60, params))
+
+    def test_pullback_signal_family(self):
+        from unittest.mock import patch
+        from backtest import _signal
+        closes = [100 + i * 0.1 for i in range(60)]
+        params = {
+            "strategy_type": "pullback", "ema_fast": 10, "ema_slow": 20,
+            "pullback_rsi_min": 40, "pullback_rsi_max": 60,
+            "momentum6_min": 0, "volume_ratio_min": 1,
+            "volatility_min": 0, "volatility_max": 0.1,
+        }
+        with patch("backtest.ema", side_effect=[105.85, 105, 105.85]), \
+             patch("backtest.rsi_wilder", return_value=50):
+            self.assertTrue(_signal(closes, [100] * 60, params))
+
+    def test_signal_rejects_unknown_strategy_type(self):
+        from backtest import normalize_signal_params
+        with self.assertRaises(ValueError):
+            normalize_signal_params({"strategy_type": "guaranteed_profit"})
+
     def test_walk_forward_start_index_blocks_training_entries(self):
         from unittest.mock import patch
         candles = flat_candles(5)
