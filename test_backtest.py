@@ -47,6 +47,24 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["history_request"]["days"], 7)
         self.assertEqual(result["history_request"]["interval_minutes"], 15)
 
+    def test_public_backtest_rejects_truncated_15m_history(self):
+        from unittest.mock import patch
+        from backtest import run_public_market_backtest
+        with patch("market_data.fetch_closed_ohlcv", return_value=flat_candles(659)):
+            with self.assertRaisesRegex(ValueError, "insufficient public candle history"):
+                run_public_market_backtest("btc-rls", days=30, interval_minutes=15)
+
+    def test_public_backtest_records_full_history_coverage(self):
+        from unittest.mock import patch
+        from backtest import run_public_market_backtest
+        candles = flat_candles(720)
+        with patch("market_data.fetch_closed_ohlcv", return_value=candles), \
+             patch("backtest.backtest_market", return_value={"candles": 720}) as replay:
+            result = run_public_market_backtest("btc-rls", days=30, interval_minutes=60)
+        self.assertEqual(result["history_request"]["minimum_candles"], 576)
+        self.assertEqual(result["history_request"]["coverage_ratio"], 1.0)
+        replay.assert_called_once()
+
     def test_public_backtest_rejects_boolean_days_and_interval(self):
         with self.assertRaises(ValueError):
             run_public_market_backtest("btc-rls", days=True)
