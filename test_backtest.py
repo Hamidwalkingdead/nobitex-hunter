@@ -64,6 +64,22 @@ class BacktestTests(unittest.TestCase):
         )
         self.assertAlmostEqual(economics["net_return"], target, places=10)
 
+    def test_numeric_string_parameters_are_normalized(self):
+        result = backtest_market(
+            flat_candles(), initial_balance="100000000",
+            trade_size="10000000", buy_fee="0.0025",
+            sell_fee="0.0025", spread_rate="0.004",
+        )
+        self.assertEqual(result["trades"], 0)
+
+    def test_rejects_non_finite_parameters(self):
+        with self.assertRaises(ValueError):
+            backtest_market(flat_candles(), spread_rate=float("nan"))
+
+    def test_rejects_boolean_candle_limits(self):
+        with self.assertRaises(ValueError):
+            backtest_market(flat_candles(), max_hold_candles=True)
+
     def test_rejects_trade_size_above_initial_balance(self):
         with self.assertRaises(ValueError):
             backtest_market(flat_candles(), trade_size=200_000_000)
