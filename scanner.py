@@ -2,7 +2,7 @@
 from __future__ import annotations
 import json
 import argparse
-from market_data import fetch_all_stats, fetch_orderbook, fetch_closed_ohlcv, select_candidates
+from market_data import fetch_all_stats, fetch_all_orderbooks, fetch_orderbook, fetch_closed_ohlcv, select_candidates
 from opportunity import evaluate_opportunity
 
 
@@ -16,13 +16,22 @@ def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
         for name, row in markets.items()
     }
     candidates = select_candidates(markets, limit=top_n, max_spread=max_spread)
+    try:
+        all_books = fetch_all_orderbooks()
+        bulk_book_error = None
+    except Exception as exc:
+        all_books = {}
+        bulk_book_error = str(exc)[:180]
     ranked = []
     errors = []
 
     for row in candidates:
         market = row["market"]
         try:
-            book = fetch_orderbook(market)
+            book = all_books.get(market)
+            if book is None:
+                # Per-market fallback keeps one unavailable symbol from blocking the scan.
+                book = fetch_orderbook(market)
             if not book["bids"] or not book["asks"]:
                 raise ValueError("empty orderbook")
             best_bid = float(book["bids"][0][0])
@@ -68,6 +77,8 @@ def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
         "ranked": ranked,
         "eligible_count": sum(1 for item in ranked if item["eligible"]),
         "errors": errors,
+        "bulk_orderbook_error": bulk_book_error,
+        "orderbook_source": "bulk_all_with_per_market_fallback",
         "prices": prices,
         "mode": "READ_ONLY_PAPER_SCAN",
     }
