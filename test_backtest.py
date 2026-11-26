@@ -189,7 +189,7 @@ class BacktestTests(unittest.TestCase):
         params = {
             "strategy_type": "mean_reversion", "ema_fast": 10, "ema_slow": 20,
             "mean_reversion_zscore": 1, "mean_reversion_rsi_max": 30,
-            "volume_ratio_min": 1, "volatility_min": 0, "volatility_max": 1,
+            "volume_ratio_min": 1, "volatility_min": 0, "volatility_max": 0.99,
         }
         with patch("backtest.ema", side_effect=[110, 105]), \
              patch("backtest.rsi_wilder", return_value=25):
