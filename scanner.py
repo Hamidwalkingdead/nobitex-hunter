@@ -87,6 +87,7 @@ def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
                 "expected_net_return": result["expected_net_return"],
                 "expected_net_profit": result["expected_net_profit"],
                 "candle_count": len(candles),
+                "signal_candle_time": int(candles[-1]["time"]),
                 "candle_age_seconds": max(0.0, candle_age_seconds),
             })
         except Exception as exc:
