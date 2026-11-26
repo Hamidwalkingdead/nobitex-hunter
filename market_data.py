@@ -4,6 +4,7 @@ No credentials, private endpoints, or order placement are used.
 """
 from __future__ import annotations
 import json
+import math
 import time
 import urllib.parse
 import urllib.request
@@ -15,7 +16,7 @@ USER_AGENT = "Nobitex-Paper-Hunter/2.0"
 def _number(value, default=None):
     try:
         result = float(value)
-        if result != result or result in (float("inf"), float("-inf")):
+        if not math.isfinite(result):
             return default
         return result
     except (TypeError, ValueError):
@@ -124,7 +125,7 @@ def fetch_orderbook(market, max_age_seconds=30, now_ms=None):
 
 def fetch_closed_ohlcv(market, interval_minutes=5, lookback_seconds=86400, now=None):
     now = time.time() if now is None else float(now)
-    if interval_minutes < 1 or lookback_seconds <= 0:
+    if not math.isfinite(now) or interval_minutes < 1 or lookback_seconds <= 0:
         raise ValueError("invalid candle request range")
     payload = _get_json("/market/udf/history", {
         "symbol": symbol_for_market(market),
@@ -146,6 +147,8 @@ def fetch_closed_ohlcv(market, interval_minutes=5, lookback_seconds=86400, now=N
         stamp, opn, high, low, close, volume = values
         stamp = int(stamp)
         opn, high, low, close, volume = map(float, (opn, high, low, close, volume))
+        if not all(math.isfinite(value) for value in (opn, high, low, close, volume)):
+            raise ValueError("non-finite OHLCV value for " + market)
         if stamp + interval_minutes * 60 > now:
             continue
         if min(opn, high, low, close) <= 0 or volume < 0:
@@ -164,7 +167,6 @@ def fetch_closed_candles(market, interval_minutes=5, lookback_seconds=86400, now
     return [row["close"] for row in fetch_closed_ohlcv(
         market, interval_minutes, lookback_seconds, now
     )]
-
 
 
 def fetch_position_quotes(positions, max_age_seconds=30, now_ms=None):
@@ -199,6 +201,8 @@ def fetch_position_quotes(positions, max_age_seconds=30, now_ms=None):
             ask = float(book["asks"][0][0])
             stamp = int(book["last_update"])
             age_ms = now_ms - stamp
+            if not all(math.isfinite(value) for value in (bid, ask)):
+                raise ValueError("non-finite executable quote")
             if bid <= 0 or ask < bid or stamp <= 0 or age_ms < -5000 or age_ms > max_age_seconds * 1000:
                 raise ValueError("invalid or stale executable quote")
             quotes[market] = {
