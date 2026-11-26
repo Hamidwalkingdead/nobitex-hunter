@@ -18,6 +18,7 @@ class ScannerTests(unittest.TestCase):
                 "asks": [["100.1", "10000"], ["100.2", "10000"]],
                 "last_update": 1}
         with patch.object(scanner, "fetch_all_stats", return_value=markets), \
+             patch.object(scanner, "fetch_all_orderbooks", return_value={}), \
              patch.object(scanner, "fetch_orderbook", return_value=book), \
              patch.object(scanner, "fetch_closed_ohlcv", return_value=candles):
             result = scanner.scan_once(trade_notional=10000, top_n=5, min_net_return=0.001,
@@ -32,6 +33,7 @@ class ScannerTests(unittest.TestCase):
         markets = {"btc-rls": {"market": "btc-rls", "bid": 100, "ask": 100.1,
                               "spread": .001, "volume_dst": 1000, "is_closed": False}}
         with patch.object(scanner, "fetch_all_stats", return_value=markets), \
+             patch.object(scanner, "fetch_all_orderbooks", return_value={}), \
              patch.object(scanner, "fetch_orderbook", side_effect=RuntimeError("book offline")):
             result = scanner.scan_once()
         self.assertEqual(len(result["errors"]), 1)
