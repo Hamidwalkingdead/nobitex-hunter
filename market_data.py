@@ -158,8 +158,12 @@ def fetch_closed_ohlcv(market, interval_minutes=5, lookback_seconds=86400, now=N
             "from": cursor,
             "to": chunk_end,
         })
-        if payload.get("s") != "ok":
-            raise ValueError("candle history unavailable for " + market + ": " + str(payload.get("s")))
+        status = payload.get("s")
+        if status == "no_data":
+            cursor = chunk_end
+            continue
+        if status != "ok":
+            raise ValueError("candle history unavailable for " + market + ": " + str(status))
         names = ("t", "o", "h", "l", "c", "v")
         arrays = [payload.get(name) for name in names]
         if any(not isinstance(values, list) for values in arrays):
