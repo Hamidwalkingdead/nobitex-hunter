@@ -66,8 +66,8 @@ def _apply_event(state, event):
     if not isinstance(event, dict):
         raise ValueError("event must be an object")
     event_id = event.get("event_id")
-    if not isinstance(event_id, str) or not event_id.strip():
-        raise ValueError("event_id is required")
+    if not isinstance(event_id, str) or not event_id.strip() or event_id != event_id.strip():
+        raise ValueError("event_id is required and must be trimmed")
     if event_id in state["applied_event_ids"]:
         raise ValueError("duplicate event_id")
     action = str(event.get("action", "")).upper()
@@ -144,7 +144,8 @@ def _read_events(events_path):
                 raise ValueError("invalid journal JSON at line " + str(line_number)) from exc
             if not isinstance(event, dict):
                 raise ValueError("journal record must be an object")
-            if event.get("seq") != line_number or isinstance(event.get("seq"), bool):
+            sequence = event.get("seq")
+            if not isinstance(sequence, int) or isinstance(sequence, bool) or sequence != line_number:
                 raise ValueError("journal sequence mismatch at line " + str(line_number))
             event_id = event.get("event_id")
             if not isinstance(event_id, str) or not event_id or event_id in seen:
