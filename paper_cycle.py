@@ -35,13 +35,44 @@ def run_cycle(state_path, trades_path, trade_size=10_000_000, top_n=15,
         raise ValueError("trade_size and top_n must be positive")
 
     state, trades = load_state_and_trades(state_path, trades_path)
-    monitor = monitor_state(state_path)
-    scan = scan_once(
-        trade_notional=trade_size,
-        top_n=top_n,
-        max_spread=max_spread,
-        min_net_return=min_net_return,
-    )
+    try:
+        monitor = monitor_state(state_path)
+    except Exception as exc:
+        return {
+            "mode": "READ_ONLY_PAPER_CYCLE",
+            "open_position_count": None,
+            "pending_exit_markets": [],
+            "entry_gate_open": False,
+            "scanner_eligible_count": 0,
+            "proposals": [],
+            "scan_errors": [],
+            "monitor_quote_errors": [{"market": "*", "error": str(exc)[:180]}],
+            "fatal_gate_error": "position_monitor_failed",
+            "orders_submitted": 0,
+            "state_or_ledger_written": False,
+        }
+
+    try:
+        scan = scan_once(
+            trade_notional=trade_size,
+            top_n=top_n,
+            max_spread=max_spread,
+            min_net_return=min_net_return,
+        )
+    except Exception as exc:
+        return {
+            "mode": "READ_ONLY_PAPER_CYCLE",
+            "open_position_count": monitor["open_position_count"],
+            "pending_exit_markets": monitor.get("exit_markets", []),
+            "entry_gate_open": False,
+            "scanner_eligible_count": 0,
+            "proposals": [],
+            "scan_errors": [{"market": "*", "error": str(exc)[:180]}],
+            "monitor_quote_errors": monitor.get("quote_errors", []),
+            "fatal_gate_error": "market_scanner_failed",
+            "orders_submitted": 0,
+            "state_or_ledger_written": False,
+        }
 
     proposals = []
     for candidate in scan["ranked"]:
