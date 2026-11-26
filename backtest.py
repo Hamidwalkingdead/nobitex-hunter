@@ -139,6 +139,17 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
                 exit_price = candle["close"]
                 reason = "max_holding_time"
 
+            # Mark the open position at the adverse intrabar price for drawdown.
+            # A stop fill uses its modeled execution price rather than the candle low.
+            mark_price = exit_price if reason == "stop_loss" else candle["low"]
+            mark_economics = round_trip_pnl(
+                trade_size, entry * (1.0 + half_spread),
+                mark_price * (1.0 - half_spread),
+                buy_fee, sell_fee, slippage_rate, slippage_rate
+            )
+            adverse_equity = balance + mark_economics["net_profit"]
+            max_drawdown = max(max_drawdown, (peak - adverse_equity) / peak)
+
             if exit_price is not None:
                 # Half-spread is charged on both sides; slippage is additional.
                 economics = round_trip_pnl(
@@ -217,7 +228,7 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
         "net_profit": balance - initial_balance,
         "ending_balance": balance,
         "max_drawdown": max_drawdown,
-        "drawdown_basis": "realized_balance_only_unrealized_intrabar_drawdown_not_modeled",
+        "drawdown_basis": "close_marked_peak_to_adverse_intrabar_low_including_open_position_pnl",
         "profit_factor": gross_profit / gross_loss if gross_loss else None,
         "assumptions": {
             "spread_rate": spread_rate, "slippage_rate": slippage_rate,
