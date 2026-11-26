@@ -78,13 +78,19 @@ def run_cycle(state_path, trades_path, trade_size=10_000_000, top_n=15,
     for candidate in scan["ranked"]:
         if not candidate.get("eligible"):
             continue
-        risk = evaluate_entry_risk(
-            state, trades, candidate["market"], trade_size,
-            now=datetime.now().astimezone(),
-        )
-        allowed = bool(monitor["entry_allowed"] and risk["allowed"])
+        try:
+            risk = evaluate_entry_risk(
+                state, trades, candidate["market"], trade_size,
+                now=datetime.now().astimezone(),
+            )
+            risk_allowed = bool(risk["allowed"])
+            risk_reasons = list(risk["reasons"])
+        except Exception as exc:
+            risk_allowed = False
+            risk_reasons = ["risk_evaluation_failed"]
+        allowed = bool(monitor["entry_allowed"] and risk_allowed)
         reasons = list(monitor.get("entry_block_reasons", []))
-        reasons.extend(risk["reasons"])
+        reasons.extend(risk_reasons)
         proposals.append({
             "market": candidate["market"],
             "score": candidate["score"],
