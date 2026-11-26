@@ -60,6 +60,15 @@ def _signal(closes, volumes):
     )
 
 
+def _net_trigger_price(entry, target_return, buy_fee, sell_fee,
+                       spread_rate, slippage_rate):
+    half_spread = spread_rate / 2.0
+    buy_cost = (1.0 + half_spread) * (1.0 + slippage_rate) - 1.0
+    sell_cost = 1.0 - (1.0 - half_spread) * (1.0 - slippage_rate)
+    return net_exit_price(entry, target_return, buy_fee, sell_fee,
+                          buy_cost, sell_cost)
+
+
 def backtest_market(candles, market="unknown", initial_balance=100_000_000,
                     trade_size=10_000_000, buy_fee=0.0025, sell_fee=0.0025,
                     spread_rate=0.004, slippage_rate=0.0005,
@@ -98,12 +107,12 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
     for i, candle in enumerate(rows):
         if position is not None:
             entry = position["entry"]
-            buy_cost_rate = (1.0 + half_spread) * (1.0 + slippage_rate) - 1.0
-            sell_cost_rate = 1.0 - (1.0 - half_spread) * (1.0 - slippage_rate)
-            stop_price = net_exit_price(entry, stop_net_return, buy_fee, sell_fee,
-                                        buy_cost_rate, sell_cost_rate)
-            target_price = net_exit_price(entry, take_net_return, buy_fee, sell_fee,
-                                          buy_cost_rate, sell_cost_rate)
+            stop_price = _net_trigger_price(
+                entry, stop_net_return, buy_fee, sell_fee, spread_rate, slippage_rate
+            )
+            target_price = _net_trigger_price(
+                entry, take_net_return, buy_fee, sell_fee, spread_rate, slippage_rate
+            )
             exit_price, reason = None, None
             stop_hit = candle["low"] <= stop_price
             target_hit = candle["high"] >= target_price
