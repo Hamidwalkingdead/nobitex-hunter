@@ -84,7 +84,6 @@ def _new_state(initial_balance):
 
 
 def _apply_event(state, event):
-    validate_ledger_paths(events_path, snapshot_path)
     if not isinstance(event, dict):
         raise ValueError("event must be an object")
     event_id = event.get("event_id")
@@ -269,6 +268,7 @@ def commit_event(event, events_path, snapshot_path, initial_balance):
     stops after journal fsync but before snapshot replace, the next call replays
     the journal and repairs the snapshot before continuing.
     """
+    validate_ledger_paths(events_path, snapshot_path)
     if not isinstance(event, dict):
         raise ValueError("event must be an object")
     event_id = event.get("event_id")
