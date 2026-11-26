@@ -51,6 +51,25 @@ def _validate_market(value):
     return value.lower()
 
 
+def validate_ledger_paths(events_path, snapshot_path):
+    """Reject writes to the user's legacy paper files or a shared file path."""
+    events = Path(events_path).expanduser().resolve()
+    snapshot = Path(snapshot_path).expanduser().resolve()
+    if events == snapshot:
+        raise ValueError("event journal and state snapshot must be different files")
+    home = Path.home().resolve()
+    protected = {
+        (home / "nobitex_hunter" / "state.json").resolve(),
+        (home / "nobitex_hunter" / "trades.csv").resolve(),
+        (home / "nobitex_hunter_paper.py").resolve(),
+    }
+    if events in protected or snapshot in protected:
+        raise ValueError("legacy user paper files are protected; use separate v2 paths")
+    if events.suffix.lower() != ".jsonl" or snapshot.suffix.lower() != ".json":
+        raise ValueError("paper ledger requires separate .jsonl and .json files")
+    return events, snapshot
+
+
 def _new_state(initial_balance):
     initial_balance = _finite(initial_balance, "initial_balance", positive=True)
     return {
@@ -65,6 +84,7 @@ def _new_state(initial_balance):
 
 
 def _apply_event(state, event):
+    validate_ledger_paths(events_path, snapshot_path)
     if not isinstance(event, dict):
         raise ValueError("event must be an object")
     event_id = event.get("event_id")
@@ -289,6 +309,7 @@ def reconcile_ledger(events_path, snapshot_path, initial_balance):
 
     Never trusts a potentially stale snapshot over the fsynced event history.
     """
+    validate_ledger_paths(events_path, snapshot_path)
     with _exclusive_lock(events_path):
         events = _read_events(events_path)
         if not events:
