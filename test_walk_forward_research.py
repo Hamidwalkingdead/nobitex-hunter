@@ -33,12 +33,12 @@ class WalkForwardResearchTests(unittest.TestCase):
              patch.object(walk_forward_research, "backtest_market", side_effect=fake_backtest) as replay:
             result = walk_forward_research.run_walk_forward(markets=("btc-rls",))
         self.assertEqual(result["successful_markets"], 1)
-        self.assertEqual(result["robust_holdout_passes"], 5)
+        self.assertEqual(result["robust_holdout_passes"], 8)
         self.assertEqual(result["decision"], "RESEARCH_ONLY_NO_GO")
         self.assertEqual(result["markets"]["btc-rls"]["strategies"]["baseline"]["holdout"]["candles"], 721)
-        self.assertEqual(replay.call_count, 10)
+        self.assertEqual(replay.call_count, 16)
         holdout_calls = [call for call in replay.call_args_list if "start_index" in call.kwargs]
-        self.assertEqual(len(holdout_calls), 5)
+        self.assertEqual(len(holdout_calls), 8)
         self.assertTrue(all(call.kwargs["start_index"] > 0 for call in holdout_calls))
 
     def test_walk_forward_rejects_variants_that_fail_holdout(self):
@@ -60,7 +60,7 @@ class WalkForwardResearchTests(unittest.TestCase):
         with patch.object(walk_forward_research, "fetch_closed_ohlcv", return_value=candles), \
              patch.object(walk_forward_research, "backtest_market", side_effect=fake_backtest):
             result = walk_forward_research.run_walk_forward(markets=("btc-rls",))
-        self.assertEqual(result["robust_holdout_passes"], 5)
+        self.assertEqual(result["robust_holdout_passes"], 8)
 
     def test_insufficient_history_is_reported_not_used(self):
         with patch.object(walk_forward_research, "fetch_closed_ohlcv", return_value=_candles(20)):
@@ -88,7 +88,7 @@ class WalkForwardResearchTests(unittest.TestCase):
             result = walk_forward_research.run_walk_forward(
                 markets=("btc-rls", "eth-rls", "xrp-rls"),
             )
-        self.assertEqual(result["robust_strategy_passes"], 5)
+        self.assertEqual(result["robust_strategy_passes"], 8)
         self.assertEqual(result["decision"], "REQUIRES_REVIEW")
 
     def test_walk_forward_validates_ranges_and_market_list(self):
