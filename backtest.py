@@ -200,3 +200,39 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
         },
         "trade_log": trades,
     }
+
+
+def run_public_market_backtest(market, days=30, interval_minutes=5, **kwargs):
+    """Fetch public closed candles, then run the local historical replay."""
+    from market_data import fetch_closed_ohlcv
+    if not isinstance(days, int) or days < 1 or days > 365:
+        raise ValueError("days must be between 1 and 365")
+    if not isinstance(interval_minutes, int) or interval_minutes < 1:
+        raise ValueError("interval_minutes must be positive")
+    candles = fetch_closed_ohlcv(
+        market, interval_minutes=interval_minutes,
+        lookback_seconds=days * 86400,
+    )
+    result = backtest_market(candles, market=market, **kwargs)
+    result["history_request"] = {
+        "days": days, "interval_minutes": interval_minutes,
+        "data_source": "Nobitex public OHLCV",
+    }
+    return result
+
+
+if __name__ == "__main__":
+    import argparse
+    import json
+
+    parser = argparse.ArgumentParser(description="Research-only Nobitex OHLCV backtest")
+    parser.add_argument("--market", required=True, help="Example: btc-rls")
+    parser.add_argument("--days", type=int, default=30)
+    parser.add_argument("--interval", type=int, default=5, help="Candle interval in minutes")
+    parser.add_argument("--trade-size", type=float, default=10_000_000)
+    args = parser.parse_args()
+    result = run_public_market_backtest(
+        args.market, days=args.days, interval_minutes=args.interval,
+        trade_size=args.trade_size,
+    )
+    print(json.dumps(result, ensure_ascii=False, indent=2))
