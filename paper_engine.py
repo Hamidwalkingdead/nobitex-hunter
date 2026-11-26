@@ -38,7 +38,7 @@ def _book_for(market, books):
 
 def _risk_inputs(state, events):
     positions = [
-        {"market": market, "amount": float(position["entry_notional"])}
+        {"market": market, "amount": float(position["entry_notional"]) + float(position["entry_fee"])}
         for market, position in state["positions"].items()
     ]
     trades = [
@@ -202,8 +202,9 @@ def run_paper_engine_cycle(
         state = reconcile_ledger(events_path, snapshot_path, initial_balance)
         events = read_paper_events(events_path)
         risk_state, trades = _risk_inputs(state, events)
+        risk_trade_size = trade_size * (1.0 + buy_fee_rate)
         risk = evaluate_entry_risk(
-            risk_state, trades, candidate["market"], trade_size,
+            risk_state, trades, candidate["market"], risk_trade_size,
             initial_balance=initial_balance,
             max_open_positions=max_open_positions,
             max_total_exposure_ratio=max_total_exposure_ratio,
