@@ -164,12 +164,12 @@ class BacktestTests(unittest.TestCase):
     def test_drawdown_uses_prior_close_marked_peak(self):
         from unittest.mock import patch
         candles = flat_candles(4)
-        candles[1].update({"high": 101.1, "low": 99.8, "close": 101.0})
-        candles[2].update({"open": 101.0, "high": 101.1, "low": 100.5, "close": 100.5})
+        candles[1].update({"high": 102.1, "low": 99.8, "close": 102.0})
+        candles[2].update({"open": 102.0, "high": 102.1, "low": 100.5, "close": 100.5})
         candles[3].update({"open": 100.5, "high": 100.7, "low": 100.3, "close": 100.5})
         with patch("backtest._signal", return_value=True):
-            result = backtest_market(candles, cooldown_candles=0)
-        self.assertGreater(result["max_drawdown"], 0.003)
+            result = backtest_market(candles, cooldown_candles=0, take_net_return=0.05)
+        self.assertGreater(result["max_drawdown"], 0.01)
 
     def test_drawdown_metric_discloses_intrabar_basis(self):
         result = backtest_market(flat_candles())
