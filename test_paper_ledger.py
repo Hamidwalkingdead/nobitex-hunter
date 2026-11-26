@@ -50,6 +50,18 @@ class PaperLedgerTests(unittest.TestCase):
         self.assertEqual(second["state"]["event_count"], 1)
         self.assertEqual(len(_read_events(self.events)), 1)
 
+    def test_retry_repairs_snapshot_after_journal_commit(self):
+        from unittest.mock import patch
+        event = self.event("buy-retry", "BUY", 100, 1, 0.5)
+        with patch("paper_ledger._write_snapshot_atomic", side_effect=OSError("simulated snapshot failure")):
+            with self.assertRaises(OSError):
+                commit_event(event, self.events, self.snapshot, self.initial)
+        self.assertEqual(len(_read_events(self.events)), 1)
+        retry = commit_event(event, self.events, self.snapshot, self.initial)
+        self.assertTrue(retry["duplicate"])
+        self.assertEqual(retry["state"]["event_count"], 1)
+        self.assertTrue(self.snapshot.exists())
+
     def test_insufficient_cash_does_not_append_event(self):
         with self.assertRaises(ValueError):
             commit_event(self.event("buy-large", "BUY", 100, 20, 1),
