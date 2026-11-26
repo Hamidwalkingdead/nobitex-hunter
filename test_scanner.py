@@ -36,7 +36,7 @@ class ScannerTests(unittest.TestCase):
         markets = {"btc-rls": {"market": "btc-rls", "bid": 100, "ask": 100.1,
                                "spread": .001, "volume_dst": 1000, "is_closed": False}}
         book = {"bids": [["100", "10000"]], "asks": [["100.1", "10000"]], "last_update": 1}
-        candles = [{"close": 100 + i * .12 + .6 * __import__("math").sin(i * 1.5), "volume": 100} for i in range(60)]
+        candles = [{"time": 1_800_000_000 + i * 300, "close": 100 + i * .12 + .6 * __import__("math").sin(i * 1.5), "volume": 100} for i in range(60)]
         with patch.object(scanner.time, "time", return_value=1_800_018_001), \
              patch.object(scanner, "fetch_all_stats", return_value=markets), \
              patch.object(scanner, "fetch_all_orderbooks", return_value={"btc-rls": book}), \
