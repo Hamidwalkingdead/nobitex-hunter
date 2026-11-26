@@ -40,6 +40,7 @@ class PaperLedgerTests(unittest.TestCase):
         self.assertAlmostEqual(sell["state"]["realized_pnl"], 17.0)
         self.assertEqual(sell["state"]["positions"], {})
         self.assertEqual(sell["state"]["event_count"], 2)
+        self.assertAlmostEqual(_read_events(self.events)[1]["realized_pnl"], 17.0)
 
     def test_duplicate_event_id_is_idempotent(self):
         event = self.event("buy-unique", "BUY", 100, 1, 0.5)
