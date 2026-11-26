@@ -167,6 +167,31 @@ class BacktestTests(unittest.TestCase):
         realized_loss_ratio = abs(result["net_profit"]) / 100_000_000
         self.assertGreater(result["max_drawdown"], realized_loss_ratio)
 
+    def test_walk_forward_start_index_blocks_training_entries(self):
+        from unittest.mock import patch
+        candles = flat_candles(5)
+        with patch("backtest._signal", return_value=True):
+            result = backtest_market(candles, start_index=3,
+                                     cooldown_candles=0, stop_net_return=-0.02)
+        self.assertEqual(result["trades"], 1)
+        self.assertEqual(result["trade_log"][0]["entry_time"], candles[4]["time"])
+        self.assertEqual(result["assumptions"]["start_index"], 3)
+
+    def test_walk_forward_start_index_rejects_boolean(self):
+        with self.assertRaises(ValueError):
+            backtest_market(flat_candles(3), start_index=True)
+
+    def test_signal_parameter_validation(self):
+        from backtest import normalize_signal_params
+        with self.assertRaises(ValueError):
+            normalize_signal_params({"ema_fast": 50, "ema_slow": 20})
+        with self.assertRaises(ValueError):
+            normalize_signal_params({"volume_average_period": 30, "volume_period": 20})
+        with self.assertRaises(ValueError):
+            normalize_signal_params({"rsi_min": True})
+        with self.assertRaises(ValueError):
+            normalize_signal_params({"unknown_parameter": 1})
+
     def test_drawdown_uses_prior_close_marked_peak(self):
         from unittest.mock import patch
         candles = flat_candles(4)
