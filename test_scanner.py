@@ -28,6 +28,22 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(set(result["prices"]), set(markets))
         self.assertEqual(len(result["ranked"]), 2)
         self.assertEqual(result["mode"], "READ_ONLY_PAPER_SCAN")
+        self.assertEqual(result["fallback_markets"], ["eth-rls", "btc-rls"])
+        self.assertTrue(all(x["orderbook_source"] == "single_market_fallback" for x in result["ranked"]))
+
+    def test_bulk_orderbook_is_used_without_fallback(self):
+        markets = {"btc-rls": {"market": "btc-rls", "bid": 100, "ask": 100.1,
+                               "spread": .001, "volume_dst": 1000, "is_closed": False}}
+        book = {"bids": [["100", "10000"]], "asks": [["100.1", "10000"]], "last_update": 1}
+        candles = [{"close": 100 + i * .12 + .6 * __import__("math").sin(i * 1.5), "volume": 100} for i in range(60)]
+        with patch.object(scanner, "fetch_all_stats", return_value=markets), \
+             patch.object(scanner, "fetch_all_orderbooks", return_value={"btc-rls": book}), \
+             patch.object(scanner, "fetch_orderbook") as fallback, \
+             patch.object(scanner, "fetch_closed_ohlcv", return_value=candles):
+            result = scanner.scan_once(trade_notional=10000)
+        fallback.assert_not_called()
+        self.assertEqual(result["ranked"][0]["orderbook_source"], "bulk_all")
+        self.assertEqual(result["fallback_markets"], [])
 
     def test_market_failure_is_reported_not_silenced(self):
         markets = {"btc-rls": {"market": "btc-rls", "bid": 100, "ask": 100.1,
@@ -39,6 +55,7 @@ class ScannerTests(unittest.TestCase):
         self.assertEqual(len(result["errors"]), 1)
         self.assertIn("book offline", result["errors"][0]["error"])
         self.assertEqual(result["ranked"], [])
+        self.assertEqual(result["fallback_markets"], ["btc-rls"])
 
 
 if __name__ == "__main__":
