@@ -40,9 +40,9 @@ STRATEGIES = {
 }
 
 
-def _metrics(result):
+def _metrics(result, evaluated_candles=None):
     return {
-        "candles": result["candles"],
+        "candles": result["candles"] if evaluated_candles is None else evaluated_candles,
         "trades": result["trades"],
         "win_rate": result["win_rate"],
         "net_profit": result["net_profit"],
@@ -114,15 +114,22 @@ def run_walk_forward(markets=("btc-rls", "eth-rls", "xrp-rls", "xaut-rls"),
                     trade_size=trade_size, signal_params=params,
                     start_index=split_index,
                 )
-                hm = _metrics(holdout)
+                tm = _metrics(train, split_index)
+                hm = _metrics(holdout, len(candles) - split_index)
+                train_pass = (
+                    tm["trades"] >= 5 and tm["net_profit"] > 0
+                    and (tm["profit_factor"] is None or tm["profit_factor"] > 1)
+                    and tm["max_drawdown"] <= 0.02
+                )
                 passed = (
-                    hm["trades"] >= 5 and hm["net_profit"] > 0
+                    train_pass and hm["trades"] >= 5 and hm["net_profit"] > 0
                     and (hm["profit_factor"] is None or hm["profit_factor"] > 1)
                     and hm["max_drawdown"] <= 0.02
                 )
                 market_result["strategies"][name] = {
                     "signal_params": params or "baseline_defaults",
-                    "train": _metrics(train),
+                    "train": tm,
+                    "train_pass": train_pass,
                     "holdout": hm,
                     "holdout_pass": passed,
                 }
@@ -136,7 +143,16 @@ def run_walk_forward(markets=("btc-rls", "eth-rls", "xrp-rls", "xaut-rls"),
     valid_markets = [m for m in report["markets"].values() if m.get("ok")]
     report["successful_markets"] = len(valid_markets)
     report["robust_holdout_passes"] = sum(m["holdout_pass_count"] for m in valid_markets)
-    report["decision"] = "RESEARCH_ONLY_NO_GO" if report["robust_holdout_passes"] == 0 else "REQUIRES_REVIEW"
+    strategy_names = tuple(STRATEGIES)
+    report["strategy_market_pass_counts"] = {
+        name: sum(1 for market in valid_markets
+                  if market["strategies"][name]["holdout_pass"])
+        for name in strategy_names
+    }
+    report["robust_strategy_passes"] = sum(
+        1 for count in report["strategy_market_pass_counts"].values() if count >= 3
+    )
+    report["decision"] = "REQUIRES_REVIEW" if report["robust_strategy_passes"] else "RESEARCH_ONLY_NO_GO"
     if output_path is not None:
         path = Path(output_path)
         path.parent.mkdir(parents=True, exist_ok=True)
