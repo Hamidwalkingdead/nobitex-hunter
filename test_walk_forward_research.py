@@ -34,7 +34,8 @@ class WalkForwardResearchTests(unittest.TestCase):
             result = walk_forward_research.run_walk_forward(markets=("btc-rls",))
         self.assertEqual(result["successful_markets"], 1)
         self.assertEqual(result["robust_holdout_passes"], 5)
-        self.assertEqual(result["decision"], "REQUIRES_REVIEW")
+        self.assertEqual(result["decision"], "RESEARCH_ONLY_NO_GO")
+        self.assertEqual(result["markets"]["btc-rls"]["strategies"]["baseline"]["holdout"]["candles"], 721)
         self.assertEqual(replay.call_count, 10)
         holdout_calls = [call for call in replay.call_args_list if "start_index" in call.kwargs]
         self.assertEqual(len(holdout_calls), 5)
@@ -78,7 +79,17 @@ class WalkForwardResearchTests(unittest.TestCase):
                 )
             stored = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(stored["successful_markets"], 1)
-            self.assertEqual(result["decision"], "REQUIRES_REVIEW")
+            self.assertEqual(result["decision"], "RESEARCH_ONLY_NO_GO")
+
+    def test_strategy_requires_confirmation_across_three_markets(self):
+        candles = _candles(120 * 24)
+        with patch.object(walk_forward_research, "fetch_closed_ohlcv", return_value=candles), \
+             patch.object(walk_forward_research, "backtest_market", side_effect=lambda rows, **kw: _metrics(rows)):
+            result = walk_forward_research.run_walk_forward(
+                markets=("btc-rls", "eth-rls", "xrp-rls"),
+            )
+        self.assertEqual(result["robust_strategy_passes"], 5)
+        self.assertEqual(result["decision"], "REQUIRES_REVIEW")
 
     def test_walk_forward_validates_ranges_and_market_list(self):
         with self.assertRaises(ValueError):
