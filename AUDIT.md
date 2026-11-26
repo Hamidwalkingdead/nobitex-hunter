@@ -49,8 +49,8 @@
 ## وضعیت هسته محاسباتی نسخه دوم
 
 - فایل `engine_core.py` در این شاخه اضافه شده است؛ مستقل از API و بدون امکان ارسال سفارش.
-- مجموعه آزمون‌های نسخه دوم اکنون ۸۷ آزمون واحد در ۱۰ فایل دارد.
-- GitHub Actions روی HEAD تأییدشده `75e77a38551df59065f42d38fcdd01e2cca89e60` با Python 3.11: **۸۷ موفق، ۰ ناموفق** (Run #72).
+- مجموعه آزمون‌های نسخه دوم اکنون ۸۸ آزمون واحد در ۱۰ فایل دارد.
+- GitHub Actions روی HEAD تأییدشده `415338f612e2609709eb49d2cd09628ca138d5bb` با Python 3.11: **۸۸ موفق، ۰ ناموفق** (Run #81).
 - آزمون‌ها EMA، RSI وایلدر، حذف کندل ناتمام، اعتبارسنجی کامل OHLCV و حجم کندل، کنترل ورودی نامعتبر، سود خالص با دو کارمزد، اسپرد، عمق دفتر سفارش، قیمت خروج لازم برای هدف خالص، پالایش آمار بازار، رتبه‌بندی نقدشوندگی، نگاشت نماد، تطبیق سود دفتر معاملات با state با تحمل گردکردن CSV، کنترل معادله موجودی و کشف موقعیت تکراری را پوشش می‌دهند.
 - ابزار `audit_state.py` فقط‌خواندنی است و می‌تواند state و CSV واقعی Termux را بدون تغییر دادن آن‌ها تطبیق دهد.
 - اتصال واقعی API هنوز از محیط اجرا آزمایش نشده است؛ بنابراین آزمون‌های فعلی فقط منطق محلی را تأیید می‌کنند، نه دسترس‌پذیری سرویس یا شکل پاسخ زنده آن.
@@ -67,7 +67,7 @@
 - محاسبه زیان روزانه، زمان معاملات را به منطقه زمانی چرخه تبدیل می‌کند تا فروش نزدیک نیمه‌شب در روز اشتباه محاسبه نشود.
 - OHLCV شامل قیمت یا حجم NaN/Infinity رد می‌شود؛ زمان درخواست کندل نیز باید متناهی باشد.
 - GitHub Actions برای اجرای خودکار تست‌های بدون وابستگی اضافه شد.
-- آخرین اجرای CI روی HEAD فعلی: **۸۷ تست موفق، صفر شکست** (Run #72).
+- آخرین اجرای CI روی HEAD فعلی: **۸۸ تست موفق، صفر شکست** (Run #81).
 - این نتیجه فقط تست‌های واحد روی GitHub runner را تأیید می‌کند؛ هنوز آزمون زنده API نوبیتکس، بک‌تست تاریخی واقعی و اجرای طولانی‌مدت Paper Trading محسوب نمی‌شود.
 
 
@@ -92,5 +92,5 @@
 - The default net stop was changed to -2.0% in both the historical backtest and live paper-position monitor, while the default net target remains +1.2%; both are explicit in the returned assumptions.
 - Added a monitor regression test proving that a flat quote does not trigger the stop solely because of modeled fees and slippage.
 - Maximum drawdown now includes open-position PnL at adverse intrabar lows, with close-marked peaks; this is more informative than realized-only drawdown but does not model tick-level paths.
-- Added tests for max holding time, end-of-data closure, take-profit, daily loss gate, consecutive-loss gate, and drawdown-basis disclosure and adverse intrabar mark-to-market drawdown.
-- Current verified CI: 87/87 passing.
+- Added tests for max holding time, end-of-data closure, take-profit, daily loss gate, consecutive-loss gate, and drawdown-basis disclosure, adverse intrabar mark-to-market drawdown, and close-marked peak tracking.
+- Current verified CI: 88/88 passing.
