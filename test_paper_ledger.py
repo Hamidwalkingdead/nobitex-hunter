@@ -103,6 +103,27 @@ class PaperLedgerTests(unittest.TestCase):
         self.assertEqual(result["event_count"], 1)
         self.assertAlmostEqual(restored["cash_balance"], 899.5)
 
+    def test_initial_balance_cannot_change_after_journal_starts(self):
+        commit_event(self.event("buy-1", "BUY", 100, 1, 0.5),
+                     self.events, self.snapshot, self.initial)
+        with self.assertRaisesRegex(ValueError, "initial balance"):
+            commit_event(self.event("buy-2", "BUY", 100, 1, 0.5),
+                         self.events, self.snapshot, 2000.0)
+        self.assertEqual(len(_read_events(self.events)), 1)
+
+    def test_missing_authoritative_journal_does_not_reset_snapshot(self):
+        commit_event(self.event("buy-1", "BUY", 100, 1, 0.5),
+                     self.events, self.snapshot, self.initial)
+        self.events.unlink()
+        with self.assertRaisesRegex(ValueError, "snapshot indicates prior events"):
+            reconcile_ledger(self.events, self.snapshot, self.initial)
+
+    def test_empty_journal_and_corrupt_snapshot_fail_closed(self):
+        self.events.write_text("", encoding="utf-8")
+        self.snapshot.write_text("{broken", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "unreadable snapshot"):
+            reconcile_ledger(self.events, self.snapshot, self.initial)
+
     def test_unterminated_journal_record_fails_closed(self):
         self.events.write_text('{"seq":1}', encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "unterminated"):
