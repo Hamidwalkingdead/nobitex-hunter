@@ -1,7 +1,7 @@
 """Crash-safe, append-only paper ledger.
 
 This module is local-file only. It never contacts Nobitex or places orders.
-The JSONL event journal is authoritative; the JSON snapshot is rebuildable.
+The JSONL event journal is authoritative; the JSON snapshot is rebuildable. The seed balance is immutable.
 Use separate paths under a new v2 directory, never the user's original state/trades.
 """
 from __future__ import annotations
