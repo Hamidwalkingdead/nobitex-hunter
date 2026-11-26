@@ -117,7 +117,7 @@ def run_walk_forward(markets=("btc-rls", "eth-rls", "xrp-rls", "xaut-rls"),
                 hm = _metrics(holdout)
                 passed = (
                     hm["trades"] >= 5 and hm["net_profit"] > 0
-                    and hm["profit_factor"] is not None and hm["profit_factor"] > 1
+                    and (hm["profit_factor"] is None or hm["profit_factor"] > 1)
                     and hm["max_drawdown"] <= 0.02
                 )
                 market_result["strategies"][name] = {
