@@ -99,19 +99,45 @@ def fetch_orderbook(market, max_age_seconds=30, now_ms=None):
     return {"bids": bids, "asks": asks, "last_update": int(stamp)}
 
 
-def fetch_closed_candles(market, interval_minutes=5, lookback_seconds=86400, now=None):
-    from engine_core import closed_candles
+def fetch_closed_ohlcv(market, interval_minutes=5, lookback_seconds=86400, now=None):
     now = time.time() if now is None else float(now)
-    resolution = str(interval_minutes)
+    if interval_minutes < 1 or lookback_seconds <= 0:
+        raise ValueError("invalid candle request range")
     payload = _get_json("/market/udf/history", {
         "symbol": symbol_for_market(market),
-        "resolution": resolution,
+        "resolution": str(interval_minutes),
         "from": int(now - lookback_seconds),
         "to": int(now),
     })
     if payload.get("s") != "ok":
         raise ValueError("candle history unavailable for " + market + ": " + str(payload.get("s")))
-    timestamps, closes = payload.get("t"), payload.get("c")
-    if not isinstance(timestamps, list) or not isinstance(closes, list):
-        raise ValueError("malformed candle arrays for " + market)
-    return closed_candles(timestamps, closes, interval_minutes * 60, now=now)
+    names = ("t", "o", "h", "l", "c", "v")
+    arrays = [payload.get(name) for name in names]
+    if any(not isinstance(values, list) for values in arrays):
+        raise ValueError("malformed OHLCV arrays for " + market)
+    if len({len(values) for values in arrays}) != 1:
+        raise ValueError("OHLCV array length mismatch for " + market)
+
+    rows = []
+    for values in zip(*arrays):
+        stamp, opn, high, low, close, volume = values
+        stamp = int(stamp)
+        opn, high, low, close, volume = map(float, (opn, high, low, close, volume))
+        if stamp + interval_minutes * 60 > now:
+            continue
+        if min(opn, high, low, close) <= 0 or volume < 0:
+            raise ValueError("invalid OHLCV value for " + market)
+        if high < max(opn, close, low) or low > min(opn, close, high):
+            raise ValueError("inconsistent OHLC values for " + market)
+        rows.append({"time": stamp, "open": opn, "high": high,
+                     "low": low, "close": close, "volume": volume})
+    rows.sort(key=lambda row: row["time"])
+    if len({row["time"] for row in rows}) != len(rows):
+        raise ValueError("duplicate candle timestamps for " + market)
+    return rows
+
+
+def fetch_closed_candles(market, interval_minutes=5, lookback_seconds=86400, now=None):
+    return [row["close"] for row in fetch_closed_ohlcv(
+        market, interval_minutes, lookback_seconds, now
+    )]
