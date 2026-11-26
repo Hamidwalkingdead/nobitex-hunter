@@ -40,23 +40,100 @@ def _valid_candles(candles):
     return rows
 
 
-def _signal(closes, volumes):
-    if len(closes) < 55 or len(volumes) < 20:
+DEFAULT_SIGNAL_PARAMS = {
+    "ema_fast": 20,
+    "ema_slow": 50,
+    "rsi_period": 14,
+    "rsi_min": 50.0,
+    "rsi_max": 68.0,
+    "momentum3_min": 0.0,
+    "momentum6_min": 0.0,
+    "volume_period": 20,
+    "volume_average_period": 3,
+    "volume_ratio_min": 1.0,
+    "volatility_period": 20,
+    "volatility_min": 0.001,
+    "volatility_max": 0.02,
+}
+
+
+def normalize_signal_params(params=None):
+    if params is None:
+        params = {}
+    if not isinstance(params, dict):
+        raise ValueError("signal_params must be an object")
+    unknown = set(params) - set(DEFAULT_SIGNAL_PARAMS)
+    if unknown:
+        raise ValueError("unknown signal parameters: " + ",".join(sorted(unknown)))
+    result = dict(DEFAULT_SIGNAL_PARAMS)
+    result.update(params)
+    integer_keys = ("ema_fast", "ema_slow", "rsi_period", "volume_period",
+                    "volume_average_period", "volatility_period")
+    for key in integer_keys:
+        value = result[key]
+        if not isinstance(value, int) or isinstance(value, bool):
+            raise ValueError(key + " must be an integer")
+    if (result["ema_fast"] < 2 or result["ema_slow"] <= result["ema_fast"]
+            or result["rsi_period"] < 2 or result["volume_period"] < 2
+            or result["volume_average_period"] < 1
+            or result["volatility_period"] < 2):
+        raise ValueError("invalid signal lookback windows")
+    float_keys = ("rsi_min", "rsi_max", "momentum3_min", "momentum6_min",
+                  "volume_ratio_min", "volatility_min", "volatility_max")
+    for key in float_keys:
+        value = result[key]
+        if isinstance(value, bool):
+            raise ValueError(key + " must not be boolean")
+        try:
+            result[key] = float(value)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(key + " must be numeric") from exc
+        if not math.isfinite(result[key]):
+            raise ValueError(key + " must be finite")
+    if not (0 <= result["rsi_min"] < result["rsi_max"] <= 100):
+        raise ValueError("invalid RSI bounds")
+    if result["volume_ratio_min"] < 0:
+        raise ValueError("volume_ratio_min must be non-negative")
+    if not (0 <= result["volatility_min"] < result["volatility_max"] < 1):
+        raise ValueError("invalid volatility bounds")
+    return result
+
+
+def _signal(closes, volumes, params=None):
+    params = normalize_signal_params(params)
+    minimum_history = max(
+        params["ema_slow"] + 5,
+        params["rsi_period"] + 2,
+        params["volume_period"],
+        params["volatility_period"] + 1,
+        7,
+    )
+    if len(closes) < minimum_history or len(volumes) < params["volume_period"]:
         return False
-    e20, e50 = ema(closes, 20), ema(closes, 50)
-    strength = rsi_wilder(closes, 14)
+    fast = ema(closes, params["ema_fast"])
+    slow = ema(closes, params["ema_slow"])
+    strength = rsi_wilder(closes, params["rsi_period"])
     momentum3 = closes[-1] / closes[-4] - 1.0
     momentum6 = closes[-1] / closes[-7] - 1.0
-    baseline = sorted(volumes[-20:])[9:11]
-    median_volume = sum(baseline) / 2.0
-    volume_ratio = sum(volumes[-3:]) / 3.0 / median_volume if median_volume > 0 else 0.0
-    returns = [closes[i] / closes[i - 1] - 1.0 for i in range(len(closes) - 20, len(closes))]
+    volume_window = sorted(volumes[-params["volume_period"]:])
+    middle = len(volume_window) // 2
+    if len(volume_window) % 2:
+        median_volume = volume_window[middle]
+    else:
+        median_volume = (volume_window[middle - 1] + volume_window[middle]) / 2.0
+    recent_volume = sum(volumes[-params["volume_average_period"]:]) / params["volume_average_period"]
+    volume_ratio = recent_volume / median_volume if median_volume > 0 else 0.0
+    period = params["volatility_period"]
+    returns = [closes[i] / closes[i - 1] - 1.0 for i in range(len(closes) - period, len(closes))]
     mean_return = sum(returns) / len(returns)
     volatility = math.sqrt(sum((x - mean_return) ** 2 for x in returns) / len(returns))
     return (
-        e20 > e50 and closes[-1] > e20 and 50 <= strength <= 68
-        and momentum3 > 0 and momentum6 > 0 and volume_ratio >= 1.0
-        and 0.001 <= volatility <= 0.02
+        fast > slow and closes[-1] > fast
+        and params["rsi_min"] <= strength <= params["rsi_max"]
+        and momentum3 >= params["momentum3_min"]
+        and momentum6 >= params["momentum6_min"]
+        and volume_ratio >= params["volume_ratio_min"]
+        and params["volatility_min"] <= volatility <= params["volatility_max"]
     )
 
 
@@ -74,7 +151,8 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
                     spread_rate=0.004, slippage_rate=0.0005,
                     stop_net_return=-0.02, take_net_return=0.012,
                     max_hold_candles=36, cooldown_candles=6,
-                    max_daily_loss_ratio=0.02, max_consecutive_losses=3):
+                    max_daily_loss_ratio=0.02, max_consecutive_losses=3,
+                    signal_params=None, start_index=0):
     """Replay one market with next-open fills, stop-first exits, and adverse intrabar drawdown."""
     rows = _valid_candles(candles)
     try:
@@ -105,6 +183,10 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
         raise ValueError("invalid holding, cooldown, or loss limit")
     if not 0 < max_daily_loss_ratio < 1:
         raise ValueError("invalid daily loss limit")
+    signal_params = normalize_signal_params(signal_params)
+    if (not isinstance(start_index, int) or isinstance(start_index, bool)
+            or start_index < 0 or start_index > len(rows)):
+        raise ValueError("invalid backtest start_index")
 
     balance = float(initial_balance)
     peak = balance
@@ -192,7 +274,7 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
                 continue
             closes = [r["close"] for r in rows[:i + 1]]
             volumes = [r["volume"] for r in rows[:i + 1]]
-            if _signal(closes, volumes) and balance >= trade_size:
+            if i >= start_index and _signal(closes, volumes, signal_params) and balance >= trade_size:
                 next_candle = rows[i + 1]
                 position = {
                     "entry": next_candle["open"],
@@ -246,6 +328,8 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
             "entry_fill": "next_candle_open",
             "intrabar_priority": "stop_loss_before_take_profit",
             "historical_orderbook_available": False,
+            "signal_params": signal_params,
+            "start_index": start_index,
         },
         "trade_log": trades,
     }
