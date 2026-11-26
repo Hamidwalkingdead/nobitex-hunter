@@ -1,6 +1,7 @@
 """One-shot paper-only engine cycle joining monitor, scan, fills and ledger.
 
 This module is deliberately not a daemon. It performs one cycle when called.
+Entry targets are stored per position after rechecking the expected net edge against depth-weighted fills.
 It uses public market data only and never submits exchange orders.
 """
 from __future__ import annotations
