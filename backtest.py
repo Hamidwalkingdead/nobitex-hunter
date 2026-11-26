@@ -384,21 +384,36 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
     }
 
 
-def run_public_market_backtest(market, days=30, interval_minutes=5, **kwargs):
-    """Fetch public closed candles, then run the local historical replay."""
+def run_public_market_backtest(market, days=30, interval_minutes=5,
+                               minimum_coverage_ratio=0.80, **kwargs):
+    """Fetch public candles and refuse to backtest materially truncated history."""
     from market_data import fetch_closed_ohlcv
     if not isinstance(days, int) or isinstance(days, bool) or days < 1 or days > 365:
         raise ValueError("days must be between 1 and 365")
     if not isinstance(interval_minutes, int) or isinstance(interval_minutes, bool) or interval_minutes < 1:
         raise ValueError("interval_minutes must be positive")
+    if (isinstance(minimum_coverage_ratio, bool)
+            or not math.isfinite(float(minimum_coverage_ratio))
+            or not 0 < float(minimum_coverage_ratio) <= 1):
+        raise ValueError("minimum_coverage_ratio must be in (0, 1]")
     candles = fetch_closed_ohlcv(
         market, interval_minutes=interval_minutes,
         lookback_seconds=days * 86400,
     )
+    expected_candles = days * 24 * 60 / interval_minutes
+    minimum_candles = math.ceil(expected_candles * float(minimum_coverage_ratio))
+    if len(candles) < minimum_candles:
+        raise ValueError(
+            "insufficient public candle history: received " + str(len(candles))
+            + ", expected at least " + str(minimum_candles)
+        )
     result = backtest_market(candles, market=market, **kwargs)
     result["history_request"] = {
         "days": days, "interval_minutes": interval_minutes,
         "data_source": "Nobitex public OHLCV",
+        "expected_candles": expected_candles,
+        "minimum_candles": minimum_candles,
+        "coverage_ratio": len(candles) / expected_candles,
     }
     return result
 
