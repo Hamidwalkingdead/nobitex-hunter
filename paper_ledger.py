@@ -18,6 +18,8 @@ from pathlib import Path
 
 
 def _finite(value, label, *, positive=False, nonnegative=False):
+    if isinstance(value, bool):
+        raise ValueError(label + " must not be boolean")
     try:
         number = float(value)
     except (TypeError, ValueError) as exc:
