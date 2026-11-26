@@ -12,7 +12,7 @@ from datetime import datetime
 from execution_model import simulate_market_fill
 from market_data import fetch_all_orderbooks, fetch_orderbook
 from paper_execution import record_paper_fill
-from paper_ledger import read_paper_events, reconcile_ledger
+from paper_ledger import read_paper_events, rebuild_state, reconcile_ledger
 from risk_controls import evaluate_entry_risk
 from scanner import scan_once
 
@@ -101,7 +101,9 @@ def run_paper_engine_cycle(
             or not 0 <= buy_fee_rate < 1 or not 0 <= sell_fee_rate < 1):
         raise ValueError("invalid exit, fee or slippage thresholds")
 
-    state = reconcile_ledger(events_path, snapshot_path, initial_balance)
+    reconcile_ledger(events_path, snapshot_path, initial_balance)
+    events = read_paper_events(events_path)
+    state = rebuild_state(initial_balance, events)
     now_dt = datetime.now().astimezone()
     now_ms = int(time.time() * 1000)
     errors = []
@@ -199,8 +201,9 @@ def run_paper_engine_cycle(
             })
             continue
 
-        state = reconcile_ledger(events_path, snapshot_path, initial_balance)
+        reconcile_ledger(events_path, snapshot_path, initial_balance)
         events = read_paper_events(events_path)
+        state = rebuild_state(initial_balance, events)
         risk_state, trades = _risk_inputs(state, events)
         risk_trade_size = trade_size * (1.0 + buy_fee_rate)
         risk = evaluate_entry_risk(
