@@ -98,10 +98,12 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
     for i, candle in enumerate(rows):
         if position is not None:
             entry = position["entry"]
+            buy_cost_rate = (1.0 + half_spread) * (1.0 + slippage_rate) - 1.0
+            sell_cost_rate = 1.0 - (1.0 - half_spread) * (1.0 - slippage_rate)
             stop_price = net_exit_price(entry, stop_net_return, buy_fee, sell_fee,
-                                        slippage_rate, slippage_rate)
+                                        buy_cost_rate, sell_cost_rate)
             target_price = net_exit_price(entry, take_net_return, buy_fee, sell_fee,
-                                          slippage_rate, slippage_rate)
+                                          buy_cost_rate, sell_cost_rate)
             exit_price, reason = None, None
             stop_hit = candle["low"] <= stop_price
             target_hit = candle["high"] >= target_price
@@ -168,6 +170,9 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
         )
         pnl = economics["net_profit"]
         balance += pnl
+        day = last["time"] // 86400
+        daily_pnl[day] += pnl
+        consecutive_losses = consecutive_losses + 1 if pnl < 0 else 0
         peak = max(peak, balance)
         max_drawdown = max(max_drawdown, (peak - balance) / peak)
         trades.append({
