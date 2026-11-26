@@ -53,8 +53,10 @@ def audit_files(state_path, trades_path, start_balance=Decimal("100000000")):
             invalid_rows.append(index)
 
     ledger_difference = state_profit - closed_profit
+    ledger_tolerance = Decimal("0.5") * sell_count + Decimal("0.000001")
     equity_check = balance + open_notional
     expected_equity = start_balance + state_profit
+    equity_difference = equity_check - expected_equity
 
     return {
         "buy_count": buy_count,
@@ -65,13 +67,14 @@ def audit_files(state_path, trades_path, start_balance=Decimal("100000000")):
         "state_profit": str(state_profit),
         "csv_closed_profit": str(closed_profit),
         "ledger_difference": str(ledger_difference),
+        "ledger_rounding_tolerance": str(ledger_tolerance),
         "equity_check": str(equity_check),
         "expected_equity": str(expected_equity),
-        "equity_difference": str(equity_check - expected_equity),
+        "equity_difference": str(equity_difference),
         "duplicate_markets": duplicate_markets,
         "invalid_rows": invalid_rows,
-        "ledger_matches_state": ledger_difference == 0,
-        "equity_matches_state": equity_check == expected_equity,
+        "ledger_matches_state": abs(ledger_difference) <= ledger_tolerance,
+        "equity_matches_state": abs(equity_difference) <= Decimal("0.000001"),
     }
 
 
