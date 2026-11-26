@@ -12,7 +12,7 @@ class PositionManagerTests(unittest.TestCase):
         }
         self.prices = {
             "btc-rls": {
-                "bid": 103.0, "ask": 103.2,
+                "bid": 100.8, "ask": 101.0,
                 "last_update": self.now_ms - 1000,
             }
         }
