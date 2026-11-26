@@ -64,6 +64,22 @@ class BacktestTests(unittest.TestCase):
         )
         self.assertAlmostEqual(economics["net_return"], target, places=10)
 
+    def test_stop_is_selected_when_stop_and_target_hit_same_candle(self):
+        candles = [
+            {"time": 1_800_000_000, "open": 100, "high": 101, "low": 99,
+             "close": 100, "volume": 1000},
+            {"time": 1_800_000_300, "open": 100, "high": 150, "low": 50,
+             "close": 100, "volume": 1000},
+            {"time": 1_800_000_600, "open": 100, "high": 101, "low": 99,
+             "close": 100, "volume": 1000},
+        ]
+        from unittest.mock import patch
+        with patch("backtest._signal", return_value=True):
+            result = backtest_market(candles, cooldown_candles=0)
+        self.assertEqual(result["trades"], 1)
+        self.assertEqual(result["trade_log"][0]["reason"], "stop_loss")
+        self.assertLess(result["trade_log"][0]["net_profit"], 0)
+
     def test_numeric_string_parameters_are_normalized(self):
         result = backtest_market(
             flat_candles(), initial_balance="100000000",
