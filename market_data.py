@@ -125,7 +125,13 @@ def fetch_orderbook(market, max_age_seconds=30, now_ms=None):
 
 def fetch_closed_ohlcv(market, interval_minutes=5, lookback_seconds=86400, now=None):
     now = time.time() if now is None else float(now)
-    if not math.isfinite(now) or interval_minutes < 1 or lookback_seconds <= 0:
+    try:
+        lookback_seconds = float(lookback_seconds)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("invalid candle lookback") from exc
+    if (not isinstance(interval_minutes, int) or isinstance(interval_minutes, bool)
+            or interval_minutes < 1 or not math.isfinite(now)
+            or not math.isfinite(lookback_seconds) or lookback_seconds <= 0):
         raise ValueError("invalid candle request range")
     payload = _get_json("/market/udf/history", {
         "symbol": symbol_for_market(market),
