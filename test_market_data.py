@@ -63,6 +63,23 @@ class MarketDataTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 fetch_closed_ohlcv("btc-rls", now=1000)
 
+    def test_fetch_closed_ohlcv_rejects_nan_volume(self):
+        from unittest.mock import patch
+        from market_data import fetch_closed_ohlcv
+        payload = {"s": "ok", "t": [100], "o": [10], "h": [11],
+                   "l": [9], "c": [10], "v": [float("nan")]}
+        with patch("market_data._get_json", return_value=payload):
+            with self.assertRaises(ValueError):
+                fetch_closed_ohlcv("btc-rls", now=1000)
+
+    def test_fetch_closed_ohlcv_rejects_infinite_price(self):
+        from unittest.mock import patch
+        from market_data import fetch_closed_ohlcv
+        payload = {"s": "ok", "t": [100], "o": [10], "h": [11],
+                   "l": [9], "c": [float("inf")], "v": [100]}
+        with patch("market_data._get_json", return_value=payload):
+            with self.assertRaises(ValueError):
+                fetch_closed_ohlcv("btc-rls", now=1000)
 
     def test_position_quotes_cover_positions_outside_scan_top_n(self):
         from unittest.mock import patch
