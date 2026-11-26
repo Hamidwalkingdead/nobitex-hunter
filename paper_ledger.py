@@ -157,11 +157,35 @@ def _read_events(events_path):
 
 def rebuild_state(initial_balance, events):
     state = _new_state(initial_balance)
+    if events:
+        recorded_seed = _finite(events[0].get("ledger_initial_balance"), "journal initial balance", positive=True)
+        if recorded_seed != state["initial_balance"]:
+            raise ValueError("initial balance does not match journal seed")
+        for event in events:
+            if _finite(event.get("ledger_initial_balance"), "journal initial balance", positive=True) != recorded_seed:
+                raise ValueError("journal seed balance changed")
     for expected_seq, event in enumerate(events, 1):
         if event.get("seq") != expected_seq:
             raise ValueError("journal sequence is not contiguous")
         state = _apply_event(state, event)
     return state
+
+
+def _guard_empty_journal(snapshot_path, initial_balance):
+    """Do not silently reset a snapshot when its authoritative journal vanished."""
+    path = Path(snapshot_path)
+    if not path.exists():
+        return
+    try:
+        with path.open("r", encoding="utf-8") as handle:
+            snapshot = json.load(handle)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError("empty journal cannot recover an unreadable snapshot") from exc
+    if not isinstance(snapshot, dict) or snapshot.get("event_count") != 0:
+        raise ValueError("journal is empty but snapshot indicates prior events")
+    saved_seed = _finite(snapshot.get("initial_balance"), "snapshot initial balance", positive=True)
+    if saved_seed != _finite(initial_balance, "initial_balance", positive=True):
+        raise ValueError("initial balance does not match empty-ledger snapshot")
 
 
 def _fsync_directory(directory):
@@ -219,12 +243,15 @@ def commit_event(event, events_path, snapshot_path, initial_balance):
         raise ValueError("event_id is required")
     with _exclusive_lock(events_path):
         events = _read_events(events_path)
+        if not events:
+            _guard_empty_journal(snapshot_path, initial_balance)
         state = rebuild_state(initial_balance, events)
         if event_id in state["applied_event_ids"]:
             _write_snapshot_atomic(snapshot_path, state)
             return {"duplicate": True, "state": state, "event": None}
 
         record = dict(event)
+        record["ledger_initial_balance"] = _finite(initial_balance, "initial_balance", positive=True)
         record["seq"] = len(events) + 1
         next_state = _apply_event(state, record)
         journal = Path(events_path)
@@ -246,6 +273,8 @@ def reconcile_ledger(events_path, snapshot_path, initial_balance):
     """
     with _exclusive_lock(events_path):
         events = _read_events(events_path)
+        if not events:
+            _guard_empty_journal(snapshot_path, initial_balance)
         state = rebuild_state(initial_balance, events)
         _write_snapshot_atomic(snapshot_path, state)
         return {
