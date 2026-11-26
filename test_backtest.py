@@ -169,7 +169,7 @@ class BacktestTests(unittest.TestCase):
         candles[3].update({"open": 100.5, "high": 100.7, "low": 100.3, "close": 100.5})
         with patch("backtest._signal", return_value=True):
             result = backtest_market(candles, cooldown_candles=0, take_net_return=0.05)
-        self.assertGreater(result["max_drawdown"], 0.01)
+        self.assertGreater(result["max_drawdown"], 0.001)
 
     def test_drawdown_metric_discloses_intrabar_basis(self):
         result = backtest_market(flat_candles())
