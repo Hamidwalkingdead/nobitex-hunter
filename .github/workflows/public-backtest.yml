@@ -28,7 +28,7 @@ jobs:
       - name: Run 30-day public OHLCV paper backtests
         run: |
           python public_backtest_batch.py \
-            --days 30 \
+            --days 90 \
             --interval 60 \
             --trade-size 10000000 \
             --output public_backtest_report.json
