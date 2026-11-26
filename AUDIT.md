@@ -49,8 +49,8 @@
 ## وضعیت هسته محاسباتی نسخه دوم
 
 - فایل `engine_core.py` در این شاخه اضافه شده است؛ مستقل از API و بدون امکان ارسال سفارش.
-- مجموعه آزمون‌های نسخه دوم اکنون ۸۸ آزمون واحد در ۱۰ فایل دارد.
-- GitHub Actions روی HEAD تأییدشده `872965ed3bbc5f772134473a11707790fbd71f35` با Python 3.11: **۸۸ موفق، ۰ ناموفق** (Run #86).
+- مجموعه آزمون‌های نسخه دوم اکنون ۸۹ آزمون واحد در ۱۰ فایل دارد.
+- GitHub Actions روی HEAD تأییدشده `231e6ea2bad8b37f412d78de46dd232389ab08df` با Python 3.11: **۸۹ موفق، ۰ ناموفق** (Run #96).
 - آزمون‌ها EMA، RSI وایلدر، حذف کندل ناتمام، اعتبارسنجی کامل OHLCV و حجم کندل، کنترل ورودی نامعتبر، سود خالص با دو کارمزد، اسپرد، عمق دفتر سفارش، قیمت خروج لازم برای هدف خالص، پالایش آمار بازار، رتبه‌بندی نقدشوندگی، نگاشت نماد، تطبیق سود دفتر معاملات با state با تحمل گردکردن CSV، کنترل معادله موجودی و کشف موقعیت تکراری را پوشش می‌دهند.
 - ابزار `audit_state.py` فقط‌خواندنی است و می‌تواند state و CSV واقعی Termux را بدون تغییر دادن آن‌ها تطبیق دهد.
 - اتصال واقعی API هنوز از محیط اجرا آزمایش نشده است؛ بنابراین آزمون‌های فعلی فقط منطق محلی را تأیید می‌کنند، نه دسترس‌پذیری سرویس یا شکل پاسخ زنده آن.
@@ -65,9 +65,9 @@
 - محاسبات مالی اکنون ورودی‌های NaN و بی‌نهایت را رد می‌کنند؛ نرخ کارمزد و لغزش نیز باید در بازه معتبر `[0, 1)` باشد.
 - کنترل ریسک در صورت موجودی، اندازه معامله، مواجهه یا داده دفتر معاملات نامعتبر، ورود را مسدود می‌کند؛ داده سود فروش غیرمتناهی به‌عنوان دفتر معاملات نامعتبر گزارش می‌شود.
 - محاسبه زیان روزانه، زمان معاملات را به منطقه زمانی چرخه تبدیل می‌کند تا فروش نزدیک نیمه‌شب در روز اشتباه محاسبه نشود.
-- OHLCV شامل قیمت یا حجم NaN/Infinity رد می‌شود؛ زمان درخواست کندل نیز باید متناهی باشد.
+- OHLCV شامل قیمت یا حجم NaN/Infinity رد می‌شود؛ زمان درخواست کندل نیز باید متناهی باشد؛ اسکنر داده کندل قدیمی‌تر از ۱۵ دقیقه یا دارای زمان آینده را رد می‌کند.
 - GitHub Actions برای اجرای خودکار تست‌های بدون وابستگی اضافه شد.
-- آخرین اجرای CI روی HEAD فعلی: **۸۸ تست موفق، صفر شکست** (Run #86).
+- آخرین اجرای CI روی HEAD فعلی: **۸۹ تست موفق، صفر شکست** (Run #96).
 - این نتیجه فقط تست‌های واحد روی GitHub runner را تأیید می‌کند؛ هنوز آزمون زنده API نوبیتکس، بک‌تست تاریخی واقعی و اجرای طولانی‌مدت Paper Trading محسوب نمی‌شود.
 
 
@@ -93,4 +93,4 @@
 - Added a monitor regression test proving that a flat quote does not trigger the stop solely because of modeled fees and slippage.
 - Maximum drawdown now includes open-position PnL at adverse intrabar lows, with close-marked peaks; this is more informative than realized-only drawdown but does not model tick-level paths.
 - Added tests for max holding time, end-of-data closure, take-profit, daily loss gate, consecutive-loss gate, and drawdown-basis disclosure, adverse intrabar mark-to-market drawdown, and close-marked peak tracking.
-- Current verified CI: 88/88 passing.
+- Current verified CI: 89/89 passing.
