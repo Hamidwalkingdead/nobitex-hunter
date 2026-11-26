@@ -133,7 +133,7 @@ class BacktestTests(unittest.TestCase):
     def test_daily_loss_limit_blocks_new_entries_for_that_day(self):
         from unittest.mock import patch
         candles = flat_candles(5)
-        stop = _net_trigger_price(100.0, -0.008, 0.0025, 0.0025, 0.004, 0.0005)
+        stop = _net_trigger_price(100.0, -0.02, 0.0025, 0.0025, 0.004, 0.0005)
         candles[1]["low"] = stop * 0.99
         with patch("backtest._signal", return_value=True):
             result = backtest_market(candles, cooldown_candles=0,
@@ -144,7 +144,7 @@ class BacktestTests(unittest.TestCase):
     def test_consecutive_loss_limit_stops_replay(self):
         from unittest.mock import patch
         candles = flat_candles(6)
-        stop = _net_trigger_price(100.0, -0.008, 0.0025, 0.0025, 0.004, 0.0005)
+        stop = _net_trigger_price(100.0, -0.02, 0.0025, 0.0025, 0.004, 0.0005)
         candles[1]["low"] = stop * 0.99
         with patch("backtest._signal", return_value=True):
             result = backtest_market(candles, cooldown_candles=0,
