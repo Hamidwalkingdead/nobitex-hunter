@@ -1,0 +1,48 @@
+import unittest
+
+from backtest import backtest_market
+
+
+def flat_candles(count=80):
+    return [{
+        "time": 1_800_000_000 + i * 300,
+        "open": 100.0, "high": 100.2, "low": 99.8,
+        "close": 100.0, "volume": 1000.0,
+    } for i in range(count)]
+
+
+class BacktestTests(unittest.TestCase):
+    def test_flat_market_does_not_create_trades(self):
+        result = backtest_market(flat_candles())
+        self.assertEqual(result["trades"], 0)
+        self.assertEqual(result["net_profit"], 0)
+        self.assertEqual(result["mode"], "HISTORICAL_OHLCV_BACKTEST_ESTIMATED_COSTS")
+
+    def test_reports_cost_assumptions_and_stop_first_policy(self):
+        result = backtest_market(flat_candles())
+        self.assertFalse(result["assumptions"]["historical_orderbook_available"])
+        self.assertEqual(result["assumptions"]["intrabar_priority"],
+                         "stop_loss_before_take_profit")
+        self.assertGreater(result["assumptions"]["spread_rate"], 0)
+        self.assertGreater(result["assumptions"]["buy_fee"], 0)
+        self.assertGreater(result["assumptions"]["sell_fee"], 0)
+
+    def test_rejects_non_finite_candle(self):
+        candles = flat_candles()
+        candles[10]["close"] = float("nan")
+        with self.assertRaises(ValueError):
+            backtest_market(candles)
+
+    def test_rejects_duplicate_or_unsorted_timestamps(self):
+        candles = flat_candles()
+        candles[10]["time"] = candles[9]["time"]
+        with self.assertRaises(ValueError):
+            backtest_market(candles)
+
+    def test_rejects_trade_size_above_initial_balance(self):
+        with self.assertRaises(ValueError):
+            backtest_market(flat_candles(), trade_size=200_000_000)
+
+
+if __name__ == "__main__":
+    unittest.main()
