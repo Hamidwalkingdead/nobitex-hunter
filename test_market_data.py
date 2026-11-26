@@ -37,6 +37,32 @@ class MarketDataTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             symbol_for_market("btc-usdt")
 
+    def test_fetch_closed_ohlcv_filters_unfinished_and_keeps_volume(self):
+        from unittest.mock import patch
+        from market_data import fetch_closed_ohlcv
+        payload = {
+            "s": "ok",
+            "t": [100, 400, 700],
+            "o": [10, 11, 12],
+            "h": [11, 12, 13],
+            "l": [9, 10, 11],
+            "c": [10.5, 11.5, 12.5],
+            "v": [100, 200, 300],
+        }
+        with patch("market_data._get_json", return_value=payload):
+            rows = fetch_closed_ohlcv("btc-rls", interval_minutes=5, now=850)
+        self.assertEqual([row["close"] for row in rows], [10.5, 11.5])
+        self.assertEqual([row["volume"] for row in rows], [100, 200])
+
+    def test_fetch_closed_ohlcv_rejects_mismatched_arrays(self):
+        from unittest.mock import patch
+        from market_data import fetch_closed_ohlcv
+        payload = {"s": "ok", "t": [100], "o": [10], "h": [11],
+                   "l": [9], "c": [10], "v": []}
+        with patch("market_data._get_json", return_value=payload):
+            with self.assertRaises(ValueError):
+                fetch_closed_ohlcv("btc-rls", now=1000)
+
 
 if __name__ == "__main__":
     unittest.main()
