@@ -24,6 +24,7 @@ def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
         bulk_book_error = str(exc)[:180]
     ranked = []
     errors = []
+    fallback_markets = []
 
     for row in candidates:
         market = row["market"]
@@ -31,7 +32,11 @@ def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
             book = all_books.get(market)
             if book is None:
                 # Per-market fallback keeps one unavailable symbol from blocking the scan.
+                fallback_markets.append(market)
                 book = fetch_orderbook(market)
+                book_source = "single_market_fallback"
+            else:
+                book_source = "bulk_all"
             if not book["bids"] or not book["asks"]:
                 raise ValueError("empty orderbook")
             best_bid = float(book["bids"][0][0])
@@ -49,6 +54,7 @@ def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
             )
             ranked.append({
                 "market": market,
+                "orderbook_source": book_source,
                 "volume_dst": row["volume_dst"],
                 "score": result["score"],
                 "eligible": result["eligible"],
@@ -78,6 +84,8 @@ def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
         "eligible_count": sum(1 for item in ranked if item["eligible"]),
         "errors": errors,
         "bulk_orderbook_error": bulk_book_error,
+        "bulk_orderbook_market_count": len(all_books),
+        "fallback_markets": fallback_markets,
         "orderbook_source": "bulk_all_with_per_market_fallback",
         "prices": prices,
         "mode": "READ_ONLY_PAPER_SCAN",
