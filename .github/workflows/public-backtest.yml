@@ -25,7 +25,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Run 30-day public OHLCV paper backtests
+      - name: Run 90-day public OHLCV paper backtests
         run: |
           python public_backtest_batch.py \
             --days 90 \
