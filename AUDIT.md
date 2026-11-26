@@ -49,8 +49,8 @@
 ## وضعیت هسته محاسباتی نسخه دوم
 
 - فایل `engine_core.py` در این شاخه اضافه شده است؛ مستقل از API و بدون امکان ارسال سفارش.
-- فایل‌های آزمون هسته، بازار و حسابداری در مجموع ۳۵ آزمون واحد دارند.
-- اجرای آزمون‌های محلی با Python استاندارد: ۳۵ موفق، ۰ ناموفق.
+- مجموعه آزمون‌های نسخه دوم اکنون ۸۵ آزمون واحد در ۱۰ فایل دارد.
+- GitHub Actions روی HEAD تأییدشده `c0c46ad36dcf2538ccb1a914849e655f4ef38be8` با Python 3.11: **۸۵ موفق، ۰ ناموفق** (Run #54).
 - آزمون‌ها EMA، RSI وایلدر، حذف کندل ناتمام، اعتبارسنجی کامل OHLCV و حجم کندل، کنترل ورودی نامعتبر، سود خالص با دو کارمزد، اسپرد، عمق دفتر سفارش، قیمت خروج لازم برای هدف خالص، پالایش آمار بازار، رتبه‌بندی نقدشوندگی، نگاشت نماد، تطبیق سود دفتر معاملات با state با تحمل گردکردن CSV، کنترل معادله موجودی و کشف موقعیت تکراری را پوشش می‌دهند.
 - ابزار `audit_state.py` فقط‌خواندنی است و می‌تواند state و CSV واقعی Termux را بدون تغییر دادن آن‌ها تطبیق دهد.
 - اتصال واقعی API هنوز از محیط اجرا آزمایش نشده است؛ بنابراین آزمون‌های فعلی فقط منطق محلی را تأیید می‌کنند، نه دسترس‌پذیری سرویس یا شکل پاسخ زنده آن.
@@ -67,8 +67,8 @@
 - محاسبه زیان روزانه، زمان معاملات را به منطقه زمانی چرخه تبدیل می‌کند تا فروش نزدیک نیمه‌شب در روز اشتباه محاسبه نشود.
 - OHLCV شامل قیمت یا حجم NaN/Infinity رد می‌شود؛ زمان درخواست کندل نیز باید متناهی باشد.
 - GitHub Actions برای اجرای خودکار تست‌های بدون وابستگی اضافه شد.
-- آخرین اجرای CI روی commit `c4ac630fdd350c4088e2c49725ccfae4e8ac857c`: **63 تست موفق، صفر شکست**.
-- این نتیجه فقط تست‌های واحد روی GitHub runner را تأیید می‌کند؛ هنوز آزمون زنده API نوبیتکس، بک‌تست تاریخی و اجرای طولانی‌مدت Paper Trading محسوب نمی‌شود.
+- آخرین اجرای CI روی HEAD فعلی: **۸۵ تست موفق، صفر شکست** (Run #54).
+- این نتیجه فقط تست‌های واحد روی GitHub runner را تأیید می‌کند؛ هنوز آزمون زنده API نوبیتکس، بک‌تست تاریخی واقعی و اجرای طولانی‌مدت Paper Trading محسوب نمی‌شود.
 
 
 ## Historical backtest v1 (research only)
@@ -84,3 +84,12 @@
 
 - Position monitor output now includes pending exit markets and explicit entry-block reasons.
 - The paper-cycle coordinator returns no proposals if the position monitor or market scanner fails.
+
+
+## Backtest validation update (2026-11-26)
+
+- CI exposed that the previous -0.8% net stop threshold was tighter than the modeled round-trip cost assumptions; a flat market could trigger the stop immediately after entry.
+- The default net stop was changed to -2.0%, while the default net target remains +1.2%; both are explicit in the returned assumptions.
+- The report explicitly labels maximum drawdown as realized-balance-only; unrealized intrabar drawdown is not modeled.
+- Added tests for max holding time, end-of-data closure, take-profit, daily loss gate, consecutive-loss gate, and drawdown-basis disclosure.
+- Current verified CI: 85/85 passing.
