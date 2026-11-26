@@ -76,6 +76,30 @@ class PaperCycleTests(unittest.TestCase):
         self.assertFalse(result["proposals"][0]["allowed"])
         self.assertIn("market_cooldown", result["proposals"][0]["block_reasons"])
 
+    def test_monitor_failure_fails_closed_before_scanning(self):
+        with patch("paper_cycle.monitor_state", side_effect=RuntimeError("quote service unavailable")):
+            with patch("paper_cycle.scan_once") as scan:
+                result = run_cycle(self.state_path, self.trades_path)
+        self.assertFalse(result["entry_gate_open"])
+        self.assertEqual(result["proposals"], [])
+        self.assertEqual(result["fatal_gate_error"], "position_monitor_failed")
+        self.assertEqual(result["orders_submitted"], 0)
+        self.assertFalse(result["state_or_ledger_written"])
+        scan.assert_not_called()
+
+    def test_scanner_failure_returns_no_proposals(self):
+        monitor = {
+            "open_position_count": 0, "entry_allowed": True,
+            "exit_markets": [], "entry_block_reasons": [], "quote_errors": [],
+        }
+        with patch("paper_cycle.monitor_state", return_value=monitor):
+            with patch("paper_cycle.scan_once", side_effect=RuntimeError("API unavailable")):
+                result = run_cycle(self.state_path, self.trades_path)
+        self.assertFalse(result["entry_gate_open"])
+        self.assertEqual(result["proposals"], [])
+        self.assertEqual(result["fatal_gate_error"], "market_scanner_failed")
+        self.assertEqual(result["orders_submitted"], 0)
+
     def test_invalid_trade_size_rejected_before_network_calls(self):
         with patch("paper_cycle.monitor_state") as monitor:
             with self.assertRaises(ValueError):
