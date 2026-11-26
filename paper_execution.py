@@ -13,7 +13,7 @@ def record_paper_fill(orderbook, action, market, *, event_id, event_time,
                       events_path, snapshot_path, initial_balance,
                       quote_notional=None, quantity=None, fee_rate=0.0025,
                       max_slippage_rate=0.005, max_age_seconds=30,
-                      now_ms=None):
+                      now_ms=None, metadata=None):
     fill = simulate_market_fill(
         orderbook, action, market,
         quote_notional=quote_notional,
@@ -32,6 +32,10 @@ def record_paper_fill(orderbook, action, market, *, event_id, event_time,
         "quantity": fill["quantity"],
         "fee": fill["fee"],
     }
+    if metadata is not None:
+        if not isinstance(metadata, dict):
+            raise ValueError("paper fill metadata must be an object")
+        event["metadata"] = dict(metadata)
     committed = commit_event(event, events_path, snapshot_path, initial_balance)
     return {
         "mode": "PAPER_FILL_RECORDED",
