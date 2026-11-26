@@ -254,9 +254,9 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
 def run_public_market_backtest(market, days=30, interval_minutes=5, **kwargs):
     """Fetch public closed candles, then run the local historical replay."""
     from market_data import fetch_closed_ohlcv
-    if not isinstance(days, int) or days < 1 or days > 365:
+    if not isinstance(days, int) or isinstance(days, bool) or days < 1 or days > 365:
         raise ValueError("days must be between 1 and 365")
-    if not isinstance(interval_minutes, int) or interval_minutes < 1:
+    if not isinstance(interval_minutes, int) or isinstance(interval_minutes, bool) or interval_minutes < 1:
         raise ValueError("interval_minutes must be positive")
     candles = fetch_closed_ohlcv(
         market, interval_minutes=interval_minutes,
