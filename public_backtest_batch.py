@@ -13,7 +13,7 @@ from backtest import run_public_market_backtest
 DEFAULT_MARKETS = ("btc-rls", "eth-rls", "xrp-rls", "xaut-rls")
 
 
-def run_batch(markets=DEFAULT_MARKETS, days=30, interval_minutes=60,
+def run_batch(markets=DEFAULT_MARKETS, days=90, interval_minutes=60,
               trade_size=10_000_000, output_path=None):
     if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= 90:
         raise ValueError("days must be an integer from 1 to 90")
@@ -68,7 +68,7 @@ def run_batch(markets=DEFAULT_MARKETS, days=30, interval_minutes=60,
 
 def main():
     parser = argparse.ArgumentParser(description="Nobitex public OHLCV paper backtest batch")
-    parser.add_argument("--days", type=int, default=30)
+    parser.add_argument("--days", type=int, default=90)
     parser.add_argument("--interval", type=int, default=60)
     parser.add_argument("--trade-size", type=float, default=10_000_000)
     parser.add_argument("--output", default="public_backtest_report.json")
