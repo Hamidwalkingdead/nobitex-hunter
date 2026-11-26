@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 
 def daily_realized_pnl(trades, day=None):
-    day = day or datetime.now(timezone.utc).date()
+    day = day or datetime.now().date()
     total = 0.0
     for row in trades:
         if (row.get("action") or "").upper() != "SELL":
@@ -26,7 +26,7 @@ def evaluate_entry_risk(state, trades, market, trade_size,
                          max_consecutive_losses=3,
                          cooldown_minutes=30,
                          now=None):
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now()
     positions = state.get("positions", [])
     balance = float(state.get("balance", 0))
     trade_size = float(trade_size)
