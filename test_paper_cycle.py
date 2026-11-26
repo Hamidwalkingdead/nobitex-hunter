@@ -1,0 +1,69 @@
+import csv
+import json
+import os
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from paper_cycle import run_cycle
+
+
+class PaperCycleTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.state_path = os.path.join(self.temp.name, "state.json")
+        self.trades_path = os.path.join(self.temp.name, "trades.csv")
+        with open(self.state_path, "w", encoding="utf-8") as handle:
+            json.dump({"balance": 100_000_000, "positions": []}, handle)
+        with open(self.trades_path, "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=["time", "action", "market", "net_profit"])
+            writer.writeheader()
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def _mock_scan(self):
+        return {
+            "ranked": [{
+                "market": "btc-rls", "eligible": True, "score": 90,
+                "expected_net_return": 0.004, "expected_net_profit": 40_000,
+            }],
+            "eligible_count": 1, "errors": [],
+        }
+
+    def test_pending_exit_blocks_all_new_proposals(self):
+        monitor = {
+            "open_position_count": 1, "entry_allowed": False,
+            "exit_markets": ["eth-rls"],
+            "entry_block_reasons": ["pending_position_exits"],
+            "quote_errors": [],
+        }
+        with patch("paper_cycle.monitor_state", return_value=monitor):
+            with patch("paper_cycle.scan_once", return_value=self._mock_scan()):
+                result = run_cycle(self.state_path, self.trades_path)
+        self.assertFalse(result["proposals"][0]["allowed"])
+        self.assertIn("pending_position_exits", result["proposals"][0]["block_reasons"])
+        self.assertEqual(result["orders_submitted"], 0)
+        self.assertFalse(result["state_or_ledger_written"])
+
+    def test_valid_scan_candidate_passes_when_all_gates_open(self):
+        monitor = {
+            "open_position_count": 0, "entry_allowed": True,
+            "exit_markets": [], "entry_block_reasons": [],
+            "quote_errors": [],
+        }
+        with patch("paper_cycle.monitor_state", return_value=monitor):
+            with patch("paper_cycle.scan_once", return_value=self._mock_scan()):
+                result = run_cycle(self.state_path, self.trades_path)
+        self.assertTrue(result["proposals"][0]["allowed"])
+        self.assertEqual(result["proposals"][0]["market"], "btc-rls")
+
+    def test_invalid_trade_size_rejected_before_network_calls(self):
+        with patch("paper_cycle.monitor_state") as monitor:
+            with self.assertRaises(ValueError):
+                run_cycle(self.state_path, self.trades_path, trade_size=0)
+        monitor.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
