@@ -1,6 +1,6 @@
 import unittest
 
-from backtest import backtest_market, run_public_market_backtest
+from backtest import backtest_market, run_public_market_backtest, _net_trigger_price
 
 
 def flat_candles(count=80):
@@ -50,6 +50,19 @@ class BacktestTests(unittest.TestCase):
     def test_public_backtest_rejects_excessive_history_window(self):
         with self.assertRaises(ValueError):
             run_public_market_backtest("btc-rls", days=366)
+
+    def test_trigger_price_includes_spread_and_slippage_on_both_sides(self):
+        from engine_core import round_trip_pnl
+        entry = 100.0
+        fee_buy, fee_sell = 0.0025, 0.0025
+        spread, slip, target = 0.004, 0.0005, 0.012
+        trigger = _net_trigger_price(entry, target, fee_buy, fee_sell, spread, slip)
+        half = spread / 2.0
+        economics = round_trip_pnl(
+            10_000.0, entry * (1 + half), trigger * (1 - half),
+            fee_buy, fee_sell, slip, slip
+        )
+        self.assertAlmostEqual(economics["net_return"], target, places=10)
 
     def test_rejects_trade_size_above_initial_balance(self):
         with self.assertRaises(ValueError):
