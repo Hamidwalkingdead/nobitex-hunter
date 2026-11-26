@@ -101,6 +101,7 @@ def _apply_event(state, event):
             "entry_fee": fee,
             "opened_at": timestamp,
         }
+        event["realized_pnl"] = 0.0
     else:
         position = next_state["positions"].get(market)
         if position is None:
@@ -115,6 +116,7 @@ def _apply_event(state, event):
         pnl = proceeds_after_fee - allocated_entry - allocated_buy_fee
         next_state["cash_balance"] += proceeds_after_fee
         next_state["realized_pnl"] += pnl
+        event["realized_pnl"] = pnl
         remaining = held_quantity - quantity
         if remaining <= max(1e-12, held_quantity * 1e-10):
             del next_state["positions"][market]
@@ -266,6 +268,11 @@ def commit_event(event, events_path, snapshot_path, initial_balance):
         _fsync_directory(journal.parent)
         _write_snapshot_atomic(snapshot_path, next_state)
         return {"duplicate": False, "state": next_state, "event": record}
+
+
+def read_paper_events(events_path):
+    """Read validated journal events for reporting and risk controls."""
+    return _read_events(events_path)
 
 
 def reconcile_ledger(events_path, snapshot_path, initial_balance):
