@@ -77,10 +77,20 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
                     max_daily_loss_ratio=0.02, max_consecutive_losses=3):
     """Replay one market; enter next candle open, use stop-first intrabar fills."""
     rows = _valid_candles(candles)
+    try:
+        initial_balance, trade_size, buy_fee, sell_fee, spread_rate, \
+            slippage_rate, stop_net_return, take_net_return, \
+            max_daily_loss_ratio = map(float, (
+                initial_balance, trade_size, buy_fee, sell_fee, spread_rate,
+                slippage_rate, stop_net_return, take_net_return,
+                max_daily_loss_ratio,
+            ))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("backtest parameters must be numeric") from exc
     numeric = (initial_balance, trade_size, buy_fee, sell_fee, spread_rate,
                slippage_rate, stop_net_return, take_net_return,
                max_daily_loss_ratio)
-    if not all(math.isfinite(float(x)) for x in numeric):
+    if not all(math.isfinite(x) for x in numeric):
         raise ValueError("backtest parameters must be finite")
     if initial_balance <= 0 or trade_size <= 0 or trade_size > initial_balance:
         raise ValueError("invalid balance or trade size")
@@ -88,7 +98,10 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
         raise ValueError("invalid fee, spread, or slippage rate")
     if stop_net_return >= 0 or take_net_return <= 0:
         raise ValueError("stop must be negative and target positive")
-    if max_hold_candles < 1 or cooldown_candles < 0 or max_consecutive_losses < 1:
+    if (not isinstance(max_hold_candles, int) or isinstance(max_hold_candles, bool)
+            or not isinstance(cooldown_candles, int) or isinstance(cooldown_candles, bool)
+            or not isinstance(max_consecutive_losses, int) or isinstance(max_consecutive_losses, bool)
+            or max_hold_candles < 1 or cooldown_candles < 0 or max_consecutive_losses < 1):
         raise ValueError("invalid holding, cooldown, or loss limit")
     if not 0 < max_daily_loss_ratio < 1:
         raise ValueError("invalid daily loss limit")
