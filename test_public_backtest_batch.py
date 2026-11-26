@@ -36,12 +36,27 @@ class PublicBacktestBatchTests(unittest.TestCase):
                 "assumptions": {},
             }):
                 result = public_backtest_batch.run_batch(
-                    markets=("btc-rls",), output_path=path,
+                    markets=("btc-rls",), days=1, output_path=path,
                 )
             stored = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(result["successful_markets"], 1)
             self.assertEqual(stored["markets"]["btc-rls"]["candles"], 100)
             self.assertFalse(path.with_suffix(".json.tmp").exists())
+
+    def test_batch_marks_truncated_history_unusable(self):
+        with patch.object(public_backtest_batch, "run_public_market_backtest", return_value={
+            "candles": 659, "trades": 3, "win_rate": 0.0, "net_profit": -1000,
+            "max_drawdown": 0.01, "profit_factor": 0.0, "ending_balance": 99999000,
+            "assumptions": {},
+        }):
+            result = public_backtest_batch.run_batch(
+                markets=("btc-rls",), days=30, interval_minutes=15,
+            )
+        market = result["markets"]["btc-rls"]
+        self.assertFalse(market["ok"])
+        self.assertEqual(market["candles"], 659)
+        self.assertIn("truncated OHLCV history", market["error"])
+        self.assertEqual(result["successful_markets"], 0)
 
     def test_batch_rejects_invalid_ranges(self):
         with self.assertRaises(ValueError):
