@@ -47,6 +47,12 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["history_request"]["days"], 7)
         self.assertEqual(result["history_request"]["interval_minutes"], 15)
 
+    def test_public_backtest_rejects_boolean_days_and_interval(self):
+        with self.assertRaises(ValueError):
+            run_public_market_backtest("btc-rls", days=True)
+        with self.assertRaises(ValueError):
+            run_public_market_backtest("btc-rls", interval_minutes=True)
+
     def test_public_backtest_rejects_excessive_history_window(self):
         with self.assertRaises(ValueError):
             run_public_market_backtest("btc-rls", days=366)
