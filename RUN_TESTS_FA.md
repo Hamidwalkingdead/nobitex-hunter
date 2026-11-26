@@ -14,7 +14,7 @@ git checkout -B audit/v2-engine origin/audit/v2-engine
 cd ~/nobitex-hunter-bridge
 python -m unittest discover -v
 ```
-انتظار فعلی: ۳۳ آزمون موفق.
+انتظار فعلی: ۳۵ آزمون موفق.
 
 ## ۳) ممیزی فقط‌خواندنی فایل‌های واقعی گوشی
 ```bash
