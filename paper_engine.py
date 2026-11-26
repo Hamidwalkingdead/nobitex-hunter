@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from engine_core import round_trip_pnl
+from engine_core import net_exit_price, round_trip_pnl
 from execution_model import simulate_market_fill
 from market_data import fetch_all_orderbooks, fetch_orderbook
 from paper_execution import record_paper_fill
@@ -240,7 +240,10 @@ def _run_paper_engine_cycle(
                 now_ms=int(time.time() * 1000),
             )
             spread = (actual_buy_fill["best_ask"] - actual_buy_fill["best_bid"]) / actual_buy_fill["best_ask"]
-            projected_exit_bid = actual_buy_fill["best_ask"] * (1.0 + take_profit) * (1.0 - spread)
+            projected_exit_bid = net_exit_price(
+                actual_buy_fill["best_ask"], take_profit,
+                buy_fee_rate, sell_fee_rate, 0.0, estimated_slippage_rate,
+            )
             actual_edge = round_trip_pnl(
                 trade_size, actual_buy_fill["price"], projected_exit_bid,
                 buy_fee_rate, sell_fee_rate, 0.0, estimated_slippage_rate,
