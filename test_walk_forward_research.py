@@ -68,6 +68,12 @@ class WalkForwardResearchTests(unittest.TestCase):
         self.assertFalse(result["markets"]["btc-rls"]["ok"])
         self.assertIn("insufficient candle history", result["markets"]["btc-rls"]["error"])
 
+    def test_walk_forward_rejects_truncated_history(self):
+        with patch.object(walk_forward_research, "fetch_closed_ohlcv", return_value=_candles(1000)):
+            result = walk_forward_research.run_walk_forward(markets=("btc-rls",))
+        self.assertFalse(result["markets"]["btc-rls"]["ok"])
+        self.assertIn("insufficient candle history", result["markets"]["btc-rls"]["error"])
+
     def test_walk_forward_report_is_written(self):
         candles = _candles(120 * 24)
         with tempfile.TemporaryDirectory() as temp:
