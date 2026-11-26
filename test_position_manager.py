@@ -39,6 +39,13 @@ class PositionManagerTests(unittest.TestCase):
         result = evaluate_positions([self.position], prices, self.now_ms)
         self.assertEqual(result["positions"][0]["reason"], "net_take_profit")
 
+    def test_flat_quote_does_not_trigger_stop_from_costs_alone(self):
+        prices = {"btc-rls": dict(self.prices["btc-rls"], bid=100.0, ask=100.2)}
+        result = evaluate_positions([self.position], prices, self.now_ms)
+        self.assertEqual(result["positions"][0]["action"], "HOLD")
+        self.assertEqual(result["positions"][0]["reason"], "hold")
+        self.assertLess(result["positions"][0]["net_return"], 0)
+
     def test_net_stop_loss_triggers_exit(self):
         prices = {"btc-rls": dict(self.prices["btc-rls"], bid=98.0, ask=98.2)}
         result = evaluate_positions([self.position], prices, self.now_ms)
