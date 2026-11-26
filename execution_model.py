@@ -44,7 +44,7 @@ def simulate_market_fill(orderbook, action, market, *, quote_notional=None,
                          quantity=None, fee_rate=0.0025,
                          max_slippage_rate=0.005, max_age_seconds=30,
                          now_ms=None):
-    """Return a depth-weighted full fill or raise ValueError.
+    """Return a complete depth-weighted fill or raise ValueError.
 
     BUY consumes asks for a quote-currency notional before fees.
     SELL consumes bids for an asset quantity.
