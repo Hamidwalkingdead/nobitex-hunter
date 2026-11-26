@@ -76,6 +76,7 @@ def normalize_signal_params(params=None):
     if (result["ema_fast"] < 2 or result["ema_slow"] <= result["ema_fast"]
             or result["rsi_period"] < 2 or result["volume_period"] < 2
             or result["volume_average_period"] < 1
+            or result["volume_average_period"] > result["volume_period"]
             or result["volatility_period"] < 2):
         raise ValueError("invalid signal lookback windows")
     float_keys = ("rsi_min", "rsi_max", "momentum3_min", "momentum6_min",
