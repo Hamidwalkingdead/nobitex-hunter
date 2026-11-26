@@ -90,6 +90,13 @@ def _apply_event(state, event):
     if action == "BUY":
         if market in next_state["positions"]:
             raise ValueError("market already has an open paper position")
+        metadata = event.get("metadata", {})
+        if not isinstance(metadata, dict):
+            raise ValueError("event metadata must be an object")
+        take_net_return = _finite(metadata.get("take_net_return", 0.012), "take_net_return", positive=True)
+        stop_net_return = _finite(metadata.get("stop_net_return", -0.02), "stop_net_return")
+        if take_net_return >= 1 or not -1 < stop_net_return < 0:
+            raise ValueError("invalid position exit thresholds")
         total_cost = notional + fee
         if next_state["cash_balance"] + 1e-9 < total_cost:
             raise ValueError("insufficient paper cash balance")
@@ -100,6 +107,8 @@ def _apply_event(state, event):
             "entry_notional": notional,
             "entry_fee": fee,
             "opened_at": timestamp,
+            "take_net_return": take_net_return,
+            "stop_net_return": stop_net_return,
         }
         event["realized_pnl"] = 0.0
     else:
