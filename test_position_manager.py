@@ -56,6 +56,19 @@ class PositionManagerTests(unittest.TestCase):
         self.assertEqual(result["positions"][0]["action"], "HOLD")
         self.assertEqual(result["positions"][1]["reason"], "missing_quote")
 
+    def test_pending_exit_blocks_new_entries(self):
+        prices = {"btc-rls": dict(self.prices["btc-rls"], bid=98.0, ask=98.2)}
+        result = evaluate_positions([self.position], prices, self.now_ms)
+        self.assertEqual(result["positions"][0]["action"], "EXIT")
+        self.assertEqual(result["exit_markets"], ["btc-rls"])
+        self.assertFalse(result["entry_allowed"])
+        self.assertIn("pending_position_exits", result["entry_block_reasons"])
+
+    def test_quote_age_never_reports_negative_clock_skew(self):
+        prices = {"btc-rls": dict(self.prices["btc-rls"], last_update=self.now_ms + 1000)}
+        result = evaluate_positions([self.position], prices, self.now_ms)
+        self.assertEqual(result["positions"][0]["quote_age_seconds"], 0.0)
+
     def test_invalid_thresholds_rejected(self):
         with self.assertRaises(ValueError):
             evaluate_positions([self.position], self.prices, self.now_ms, stop_net_return=0.01)
