@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-from engine_core import net_exit_price, round_trip_pnl
+from engine_core import round_trip_pnl
 from execution_model import simulate_market_fill
 from market_data import fetch_all_orderbooks, fetch_orderbook
 from paper_execution import record_paper_fill
@@ -144,9 +144,11 @@ def _run_paper_engine_cycle(
                 raise ValueError("position open time is missing timezone")
             age_seconds = max(0.0, now_dt.timestamp() - opened.timestamp())
             reason = "hold"
-            if net_return <= stop_net_return:
+            position_stop = float(position.get("stop_net_return", stop_net_return))
+            position_take = float(position.get("take_net_return", take_net_return))
+            if net_return <= position_stop:
                 reason = "net_stop_loss"
-            elif net_return >= take_net_return:
+            elif net_return >= position_take:
                 reason = "net_take_profit"
             elif age_seconds >= max_hold_seconds:
                 reason = "max_holding_time"
@@ -240,10 +242,7 @@ def _run_paper_engine_cycle(
                 now_ms=int(time.time() * 1000),
             )
             spread = (actual_buy_fill["best_ask"] - actual_buy_fill["best_bid"]) / actual_buy_fill["best_ask"]
-            projected_exit_bid = net_exit_price(
-                actual_buy_fill["best_ask"], take_profit,
-                buy_fee_rate, sell_fee_rate, 0.0, estimated_slippage_rate,
-            )
+            projected_exit_bid = actual_buy_fill["best_ask"] * (1.0 + take_profit) * (1.0 - spread)
             actual_edge = round_trip_pnl(
                 trade_size, actual_buy_fill["price"], projected_exit_bid,
                 buy_fee_rate, sell_fee_rate, 0.0, estimated_slippage_rate,
@@ -258,6 +257,10 @@ def _run_paper_engine_cycle(
                 initial_balance=initial_balance,
                 quote_notional=trade_size, fee_rate=buy_fee_rate,
                 max_slippage_rate=max_slippage_rate, now_ms=int(time.time() * 1000),
+                metadata={
+                    "take_net_return": actual_edge["net_return"],
+                    "stop_net_return": stop_net_return,
+                },
             )
             state = recorded["state"]
             entry_fills.append({
