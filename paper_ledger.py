@@ -35,9 +35,11 @@ def _validate_time(value):
     if not isinstance(value, str) or not value.strip():
         raise ValueError("event time must be an ISO-8601 string")
     try:
-        dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = dt.datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.tzinfo is None or parsed.utcoffset() is None:
+            raise ValueError("event time must include a timezone offset")
     except ValueError as exc:
-        raise ValueError("invalid event time") from exc
+        raise ValueError("invalid timezone-aware event time") from exc
     return value
 
 
@@ -79,6 +81,8 @@ def _apply_event(state, event):
     notional = price * quantity
     if not math.isfinite(notional):
         raise ValueError("trade notional overflow")
+    if fee >= notional:
+        raise ValueError("fee must be smaller than trade notional")
 
     next_state = copy.deepcopy(state)
     if action == "BUY":
