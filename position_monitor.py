@@ -32,6 +32,8 @@ def monitor_state(state_path, now_ms=None):
         "bulk_orderbook_market_count": fetched["bulk_market_count"],
         "fallback_markets": fetched["fallback_markets"],
         "entry_allowed": evaluation["entry_allowed"],
+        "exit_markets": evaluation["exit_markets"],
+        "entry_block_reasons": evaluation["entry_block_reasons"],
         "stale_markets": evaluation["stale_markets"],
         "positions": evaluation["positions"],
         "mode": "READ_ONLY_PAPER_POSITION_MONITOR",
