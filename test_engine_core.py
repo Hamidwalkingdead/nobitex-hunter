@@ -52,6 +52,24 @@ class EngineCoreTests(unittest.TestCase):
         result = round_trip_pnl(1_000_000, 100, target, 0.0025, 0.0025)
         self.assertAlmostEqual(result["net_return"], 0.01, places=9)
 
+    def test_round_trip_rejects_nan_and_infinity(self):
+        for bad in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=bad):
+                with self.assertRaises(ValueError):
+                    round_trip_pnl(1_000_000, 100, bad, 0.0025, 0.0025)
+
+    def test_round_trip_rejects_fee_rate_at_or_above_one(self):
+        with self.assertRaises(ValueError):
+            round_trip_pnl(1_000_000, 100, 101, 1.0, 0.0025)
+
+    def test_exit_price_rejects_non_finite_inputs(self):
+        with self.assertRaises(ValueError):
+            net_exit_price(100, float("nan"), 0.0025, 0.0025)
+
+    def test_exit_price_rejects_invalid_fee_rates(self):
+        with self.assertRaises(ValueError):
+            net_exit_price(100, 0.01, 0.0025, 1.0)
+
 
 if __name__ == "__main__":
     unittest.main()
