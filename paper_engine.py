@@ -18,7 +18,7 @@ from engine_core import round_trip_pnl
 from execution_model import simulate_market_fill
 from market_data import fetch_all_orderbooks, fetch_orderbook
 from paper_execution import record_paper_fill
-from paper_ledger import read_paper_events, rebuild_state, reconcile_ledger
+from paper_ledger import read_paper_events, rebuild_state, reconcile_ledger, validate_ledger_paths
 from risk_controls import evaluate_entry_risk
 from scanner import scan_once
 
@@ -316,5 +316,6 @@ def _exclusive_cycle_lock(events_path):
 
 def run_paper_engine_cycle(events_path, snapshot_path, *args, **kwargs):
     """Serialize cycles sharing a journal so scans cannot race each other."""
+    validate_ledger_paths(events_path, snapshot_path)
     with _exclusive_cycle_lock(events_path):
         return _run_paper_engine_cycle(events_path, snapshot_path, *args, **kwargs)
