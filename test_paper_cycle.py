@@ -100,6 +100,19 @@ class PaperCycleTests(unittest.TestCase):
         self.assertEqual(result["fatal_gate_error"], "market_scanner_failed")
         self.assertEqual(result["orders_submitted"], 0)
 
+    def test_risk_evaluation_failure_blocks_candidate(self):
+        monitor = {
+            "open_position_count": 0, "entry_allowed": True,
+            "exit_markets": [], "entry_block_reasons": [], "quote_errors": [],
+        }
+        with patch("paper_cycle.monitor_state", return_value=monitor):
+            with patch("paper_cycle.scan_once", return_value=self._mock_scan()):
+                with patch("paper_cycle.evaluate_entry_risk", side_effect=RuntimeError("bad ledger")):
+                    result = run_cycle(self.state_path, self.trades_path)
+        self.assertFalse(result["proposals"][0]["allowed"])
+        self.assertIn("risk_evaluation_failed", result["proposals"][0]["block_reasons"])
+        self.assertEqual(result["orders_submitted"], 0)
+
     def test_invalid_trade_size_rejected_before_network_calls(self):
         with patch("paper_cycle.monitor_state") as monitor:
             with self.assertRaises(ValueError):
