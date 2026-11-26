@@ -37,6 +37,24 @@ STRATEGIES = {
         "momentum3_min": 0.001, "momentum6_min": 0.003,
         "volume_ratio_min": 1.0, "volatility_min": 0.001, "volatility_max": 0.025,
     },
+    "breakout": {
+        "strategy_type": "breakout", "ema_fast": 20, "ema_slow": 50,
+        "rsi_min": 55, "rsi_max": 80, "momentum3_min": 0.002,
+        "momentum6_min": 0.004, "volume_ratio_min": 1.5,
+        "volatility_min": 0.001, "volatility_max": 0.04,
+        "breakout_lookback": 20, "breakout_buffer": 0.001,
+    },
+    "mean_reversion": {
+        "strategy_type": "mean_reversion", "ema_fast": 50, "ema_slow": 100,
+        "mean_reversion_zscore": 1.5, "mean_reversion_rsi_max": 32,
+        "volume_ratio_min": 1.0, "volatility_min": 0.001, "volatility_max": 0.03,
+    },
+    "pullback": {
+        "strategy_type": "pullback", "ema_fast": 20, "ema_slow": 50,
+        "pullback_rsi_min": 40, "pullback_rsi_max": 60,
+        "momentum6_min": 0.001, "volume_ratio_min": 1.0,
+        "volatility_min": 0.001, "volatility_max": 0.03,
+    },
 }
 
 
