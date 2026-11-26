@@ -14,7 +14,8 @@ DEFAULT_MARKETS = ("btc-rls", "eth-rls", "xrp-rls", "xaut-rls")
 
 
 def run_batch(markets=DEFAULT_MARKETS, days=90, interval_minutes=60,
-              trade_size=10_000_000, output_path=None):
+              trade_size=10_000_000, output_path=None,
+              minimum_coverage_ratio=0.80):
     if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= 90:
         raise ValueError("days must be an integer from 1 to 90")
     if (not isinstance(interval_minutes, int) or isinstance(interval_minutes, bool)
@@ -24,13 +25,22 @@ def run_batch(markets=DEFAULT_MARKETS, days=90, interval_minutes=60,
         raise ValueError("trade_size must be finite and positive")
     if not markets or len(set(markets)) != len(markets):
         raise ValueError("markets must be a non-empty unique collection")
+    if (isinstance(minimum_coverage_ratio, bool)
+            or not math.isfinite(float(minimum_coverage_ratio))
+            or not 0 < float(minimum_coverage_ratio) <= 1):
+        raise ValueError("minimum_coverage_ratio must be in (0, 1]")
 
+    expected_candles = days * 24 * 60 / interval_minutes
+    minimum_candles = math.ceil(expected_candles * float(minimum_coverage_ratio))
     report = {
         "generated_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "source": "Nobitex public OHLCV; no API key",
         "days": days,
         "interval_minutes": interval_minutes,
         "trade_size": float(trade_size),
+        "expected_candles_per_market": expected_candles,
+        "minimum_candles_per_market": minimum_candles,
+        "minimum_coverage_ratio": float(minimum_coverage_ratio),
         "markets": {},
     }
     success_count = 0
@@ -40,9 +50,21 @@ def run_batch(markets=DEFAULT_MARKETS, days=90, interval_minutes=60,
                 market, days=days, interval_minutes=interval_minutes,
                 trade_size=float(trade_size),
             )
+            candle_count = int(result.get("candles") or 0)
+            coverage_ratio = candle_count / expected_candles if expected_candles else 0.0
+            if candle_count < minimum_candles:
+                report["markets"][market] = {
+                    "ok": False,
+                    "candles": candle_count,
+                    "coverage_ratio": coverage_ratio,
+                    "error": "truncated OHLCV history: expected at least "
+                             + str(minimum_candles) + " candles",
+                }
+                continue
             report["markets"][market] = {
                 "ok": True,
-                "candles": result.get("candles"),
+                "candles": candle_count,
+                "coverage_ratio": coverage_ratio,
                 "trades": result.get("trades"),
                 "win_rate": result.get("win_rate"),
                 "net_profit": result.get("net_profit"),
