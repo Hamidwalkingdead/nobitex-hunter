@@ -81,20 +81,26 @@ def run_paper_engine_cycle(
         raise ValueError("top_n must be a positive integer")
     if not isinstance(max_open_positions, int) or isinstance(max_open_positions, bool) or max_open_positions < 1:
         raise ValueError("max_open_positions must be a positive integer")
+    if isinstance(max_hold_seconds, bool):
+        raise ValueError("max_hold_seconds must not be boolean")
     try:
         stop_net_return = float(stop_net_return)
         take_net_return = float(take_net_return)
         max_hold_seconds = float(max_hold_seconds)
         estimated_slippage_rate = float(estimated_slippage_rate)
+        max_slippage_rate = float(max_slippage_rate)
+        buy_fee_rate = float(buy_fee_rate)
+        sell_fee_rate = float(sell_fee_rate)
     except (TypeError, ValueError) as exc:
         raise ValueError("invalid exit or slippage thresholds") from exc
     if (not math.isfinite(stop_net_return) or not math.isfinite(take_net_return)
             or not math.isfinite(max_hold_seconds) or not math.isfinite(estimated_slippage_rate)
             or stop_net_return >= 0 or take_net_return <= 0
-            or max_hold_seconds <= 0 or estimated_slippage_rate < 0):
-        raise ValueError("invalid exit or slippage thresholds")
+            or max_hold_seconds <= 0 or not 0 <= estimated_slippage_rate < 1
+            or not 0 <= max_slippage_rate < 1
+            or not 0 <= buy_fee_rate < 1 or not 0 <= sell_fee_rate < 1):
+        raise ValueError("invalid exit, fee or slippage thresholds")
 
-    events = read_paper_events(events_path)
     state = reconcile_ledger(events_path, snapshot_path, initial_balance)
     now_dt = datetime.now().astimezone()
     now_ms = int(time.time() * 1000)
@@ -180,7 +186,7 @@ def run_paper_engine_cycle(
             "entry_fills": [],
             "entry_rejections": [],
             "orders_submitted": 0,
-            "ledger_written": bool(exit_fills),
+            "ledger_written": any(not row["duplicate_event"] for row in exit_fills),
         }
 
     for candidate in scan["ranked"]:
@@ -204,7 +210,7 @@ def run_paper_engine_cycle(
             max_daily_loss_ratio=max_daily_loss_ratio,
             max_consecutive_losses=max_consecutive_losses,
             cooldown_minutes=cooldown_minutes,
-            now=now_dt,
+            now=datetime.now().astimezone(),
         )
         if not risk["allowed"]:
             entry_rejections.append({
@@ -241,7 +247,6 @@ def run_paper_engine_cycle(
             })
 
     final_state = reconcile_ledger(events_path, snapshot_path, initial_balance)
-    final_events = read_paper_events(events_path)
     return {
         "mode": "PAPER_ONLY_ONE_SHOT_CYCLE",
         "open_position_count": final_state["open_position_count"],
