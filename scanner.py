@@ -4,6 +4,7 @@ import json
 import argparse
 import math
 import time
+from engine_core import net_exit_price, spread_fraction
 from market_data import fetch_all_stats, fetch_all_orderbooks, fetch_orderbook, fetch_closed_ohlcv, select_candidates
 from opportunity import evaluate_opportunity
 
@@ -59,12 +60,20 @@ def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
                 raise ValueError("stale or future candle history")
             closes = [c["close"] for c in candles]
             volumes = [c["volume"] for c in candles]
+            spread_now = spread_fraction(best_bid, best_ask)
+            required_exit_bid = net_exit_price(
+                best_ask, take_profit, buy_fee, sell_fee,
+                buy_slippage, sell_slippage,
+            )
+            gross_take_profit = required_exit_bid / (best_ask * (1.0 - spread_now)) - 1.0
+            if not math.isfinite(gross_take_profit) or gross_take_profit <= 0:
+                raise ValueError("invalid gross price target for requested net return")
             result = evaluate_opportunity(
                 closes, volumes, best_bid, best_ask,
                 book["bids"], book["asks"], trade_notional,
                 buy_fee=buy_fee, sell_fee=sell_fee,
                 buy_slippage=buy_slippage, sell_slippage=sell_slippage,
-                take_profit=take_profit, max_spread=max_spread,
+                take_profit=gross_take_profit, max_spread=max_spread,
                 min_net_return=min_net_return
             )
             ranked.append({
