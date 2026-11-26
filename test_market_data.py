@@ -64,5 +64,44 @@ class MarketDataTests(unittest.TestCase):
                 fetch_closed_ohlcv("btc-rls", now=1000)
 
 
+    def test_position_quotes_cover_positions_outside_scan_top_n(self):
+        from unittest.mock import patch
+        from market_data import fetch_position_quotes
+        now = 1_800_000_000_000
+        positions = [{"market": "btc-rls"}, {"market": "eth-rls"}]
+        books = {
+            "btc-rls": {"bids": [["100", "2"]], "asks": [["101", "3"]], "last_update": now - 1000}
+        }
+        fallback_book = {"bids": [["200", "2"]], "asks": [["201", "3"]], "last_update": now - 2000}
+        with patch("market_data.fetch_all_orderbooks", return_value=books), \\
+             patch("market_data.fetch_orderbook", return_value=fallback_book) as fallback:
+            result = fetch_position_quotes(positions, now_ms=now)
+        fallback.assert_called_once_with("eth-rls", max_age_seconds=30, now_ms=now)
+        self.assertEqual(set(result["quotes"]), {"btc-rls", "eth-rls"})
+        self.assertEqual(result["quotes"]["btc-rls"]["source"], "bulk_all")
+        self.assertEqual(result["quotes"]["eth-rls"]["source"], "single_market_fallback")
+
+    def test_position_quote_errors_are_reported_and_missing_quote_stays_missing(self):
+        from unittest.mock import patch
+        from market_data import fetch_position_quotes
+        now = 1_800_000_000_000
+        with patch("market_data.fetch_all_orderbooks", return_value={}), \\
+             patch("market_data.fetch_orderbook", side_effect=RuntimeError("offline")):
+            result = fetch_position_quotes([{"market": "x-rls"}], now_ms=now)
+        self.assertEqual(result["quotes"], {})
+        self.assertEqual(result["errors"][0]["market"], "x-rls")
+        self.assertIn("offline", result["errors"][0]["error"])
+
+    def test_position_quotes_reject_stale_book(self):
+        from unittest.mock import patch
+        from market_data import fetch_position_quotes
+        now = 1_800_000_000_000
+        stale = {"bids": [["100", "2"]], "asks": [["101", "3"]], "last_update": now - 60000}
+        with patch("market_data.fetch_all_orderbooks", return_value={"btc-rls": stale}):
+            result = fetch_position_quotes([{"market": "btc-rls"}], now_ms=now)
+        self.assertNotIn("btc-rls", result["quotes"])
+        self.assertEqual(result["errors"][0]["market"], "btc-rls")
+
+
 if __name__ == "__main__":
     unittest.main()
