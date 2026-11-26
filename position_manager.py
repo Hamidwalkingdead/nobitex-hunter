@@ -95,12 +95,21 @@ def evaluate_positions(
             "net_profit": economics["net_profit"],
             "net_return": economics["net_return"],
             "age_seconds": age_seconds,
-            "quote_age_seconds": age_of_quote,
+            "quote_age_seconds": max(0.0, age_of_quote),
         })
+
+    exit_markets = [row["market"] for row in results if row["action"] == "EXIT"]
+    entry_block_reasons = []
+    if stale_markets:
+        entry_block_reasons.append("stale_or_missing_position_quotes")
+    if exit_markets:
+        entry_block_reasons.append("pending_position_exits")
 
     return {
         "positions": results,
         "stale_markets": stale_markets,
-        "entry_allowed": not stale_markets,
+        "exit_markets": exit_markets,
+        "entry_block_reasons": entry_block_reasons,
+        "entry_allowed": not entry_block_reasons,
         "mode": "READ_ONLY_PAPER_POSITION_MONITOR",
     }
