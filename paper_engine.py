@@ -260,6 +260,7 @@ def _run_paper_engine_cycle(
             entry_fills.append({
                 "market": market, "score": candidate["score"],
                 "expected_net_return": candidate["expected_net_return"],
+                "actual_expected_net_return": actual_edge["net_return"],
                 "fill": recorded["fill"],
                 "duplicate_event": recorded["duplicate_event"],
             })
