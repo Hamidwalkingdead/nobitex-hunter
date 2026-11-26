@@ -5,7 +5,8 @@ from opportunity import evaluate_opportunity
 class OpportunityTests(unittest.TestCase):
     def setUp(self):
         # Smooth rising closes with enough history for all indicators.
-        self.closes = [100 + i * 0.12 for i in range(60)]
+        import math
+        self.closes = [100 + i * 0.12 + 0.6 * math.sin(i * 1.5) for i in range(60)]
         self.volumes = [100.0] * 20
         self.volumes[-3:] = [180.0, 190.0, 200.0]
         self.bids = [[99.9, 1000], [99.8, 1000]]
