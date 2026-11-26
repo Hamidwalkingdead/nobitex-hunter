@@ -1,0 +1,126 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from paper_ledger import commit_event, reconcile_ledger, rebuild_state, _read_events
+
+
+class PaperLedgerTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.events = self.root / "paper_events.jsonl"
+        self.snapshot = self.root / "paper_state.json"
+        self.initial = 1000.0
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def event(self, event_id, action, price, quantity, fee, market="btc-rls"):
+        return {
+            "event_id": event_id,
+            "time": "2026-11-26T05:30:00+00:00",
+            "action": action,
+            "market": market,
+            "price": price,
+            "quantity": quantity,
+            "fee": fee,
+        }
+
+    def test_buy_sell_round_trip_reconciles_cash_and_realized_pnl(self):
+        buy = commit_event(self.event("buy-1", "BUY", 100, 2, 1),
+                           self.events, self.snapshot, self.initial)
+        self.assertAlmostEqual(buy["state"]["cash_balance"], 799.0)
+        self.assertEqual(buy["state"]["open_position_count"] if "open_position_count" in buy["state"] else len(buy["state"]["positions"]), 1)
+
+        sell = commit_event(self.event("sell-1", "SELL", 110, 2, 2),
+                            self.events, self.snapshot, self.initial)
+        self.assertAlmostEqual(sell["state"]["cash_balance"], 1017.0)
+        self.assertAlmostEqual(sell["state"]["realized_pnl"], 17.0)
+        self.assertEqual(sell["state"]["positions"], {})
+        self.assertEqual(sell["state"]["event_count"], 2)
+
+    def test_duplicate_event_id_is_idempotent(self):
+        event = self.event("buy-unique", "BUY", 100, 1, 0.5)
+        first = commit_event(event, self.events, self.snapshot, self.initial)
+        second = commit_event(event, self.events, self.snapshot, self.initial)
+        self.assertFalse(first["duplicate"])
+        self.assertTrue(second["duplicate"])
+        self.assertEqual(second["state"]["event_count"], 1)
+        self.assertEqual(len(_read_events(self.events)), 1)
+
+    def test_insufficient_cash_does_not_append_event(self):
+        with self.assertRaises(ValueError):
+            commit_event(self.event("buy-large", "BUY", 100, 20, 1),
+                         self.events, self.snapshot, self.initial)
+        self.assertEqual(_read_events(self.events), [])
+        self.assertFalse(self.snapshot.exists())
+
+    def test_duplicate_open_market_is_rejected(self):
+        commit_event(self.event("buy-1", "BUY", 100, 1, 0.5),
+                     self.events, self.snapshot, self.initial)
+        with self.assertRaisesRegex(ValueError, "already has an open"):
+            commit_event(self.event("buy-2", "BUY", 101, 1, 0.5),
+                         self.events, self.snapshot, self.initial)
+        self.assertEqual(len(_read_events(self.events)), 1)
+
+    def test_sell_without_open_position_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "without an open"):
+            commit_event(self.event("sell-1", "SELL", 110, 1, 0.5),
+                         self.events, self.snapshot, self.initial)
+
+    def test_partial_sell_allocates_entry_cost_and_keeps_remainder(self):
+        commit_event(self.event("buy-1", "BUY", 100, 2, 2),
+                     self.events, self.snapshot, self.initial)
+        result = commit_event(self.event("sell-part", "SELL", 110, 1, 1),
+                              self.events, self.snapshot, self.initial)
+        self.assertAlmostEqual(result["state"]["realized_pnl"], 8.0)
+        position = result["state"]["positions"]["btc-rls"]
+        self.assertAlmostEqual(position["quantity"], 1.0)
+        self.assertAlmostEqual(position["entry_notional"], 100.0)
+        self.assertAlmostEqual(position["entry_fee"], 1.0)
+
+    def test_reconcile_rebuilds_missing_or_corrupt_snapshot(self):
+        commit_event(self.event("buy-1", "BUY", 100, 1, 0.5),
+                     self.events, self.snapshot, self.initial)
+        self.snapshot.write_text("{broken", encoding="utf-8")
+        result = reconcile_ledger(self.events, self.snapshot, self.initial)
+        restored = json.loads(self.snapshot.read_text(encoding="utf-8"))
+        self.assertTrue(result["snapshot_rebuilt"])
+        self.assertEqual(result["event_count"], 1)
+        self.assertAlmostEqual(restored["cash_balance"], 899.5)
+
+    def test_unterminated_journal_record_fails_closed(self):
+        self.events.write_text('{"seq":1}', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "unterminated"):
+            _read_events(self.events)
+
+    def test_invalid_journal_sequence_fails_closed(self):
+        self.events.write_text(json.dumps({
+            "seq": 2, "event_id": "bad", "action": "BUY",
+            "market": "btc-rls", "time": "2026-11-26T05:30:00+00:00",
+            "price": 100, "quantity": 1, "fee": 0.5,
+        }) + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "sequence mismatch"):
+            _read_events(self.events)
+
+    def test_event_requires_timezone_aware_timestamp(self):
+        event = self.event("buy-naive", "BUY", 100, 1, 0.5)
+        event["time"] = "2026-11-26T05:30:00"
+        with self.assertRaisesRegex(ValueError, "timezone"):
+            commit_event(event, self.events, self.snapshot, self.initial)
+
+    def test_fee_must_be_smaller_than_fill_notional(self):
+        with self.assertRaisesRegex(ValueError, "fee must be smaller"):
+            commit_event(self.event("buy-fee", "BUY", 100, 1, 100),
+                         self.events, self.snapshot, self.initial)
+
+    def test_non_rls_market_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "RLS spot pair"):
+            commit_event(self.event("buy-usdt", "BUY", 100, 1, 0.5, "btc-usdt"),
+                         self.events, self.snapshot, self.initial)
+
+
+if __name__ == "__main__":
+    unittest.main()
