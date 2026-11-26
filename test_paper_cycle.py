@@ -3,6 +3,7 @@ import json
 import os
 import tempfile
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
 from paper_cycle import run_cycle
@@ -57,6 +58,23 @@ class PaperCycleTests(unittest.TestCase):
                 result = run_cycle(self.state_path, self.trades_path)
         self.assertTrue(result["proposals"][0]["allowed"])
         self.assertEqual(result["proposals"][0]["market"], "btc-rls")
+
+    def test_timezone_aware_loss_enforces_market_cooldown(self):
+        recent = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
+        with open(self.trades_path, "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=["time", "action", "market", "net_profit"])
+            writer.writeheader()
+            writer.writerow({"time": recent, "action": "SELL", "market": "btc-rls", "net_profit": -100})
+        monitor = {
+            "open_position_count": 0, "entry_allowed": True,
+            "exit_markets": [], "entry_block_reasons": [],
+            "quote_errors": [],
+        }
+        with patch("paper_cycle.monitor_state", return_value=monitor):
+            with patch("paper_cycle.scan_once", return_value=self._mock_scan()):
+                result = run_cycle(self.state_path, self.trades_path)
+        self.assertFalse(result["proposals"][0]["allowed"])
+        self.assertIn("market_cooldown", result["proposals"][0]["block_reasons"])
 
     def test_invalid_trade_size_rejected_before_network_calls(self):
         with patch("paper_cycle.monitor_state") as monitor:
