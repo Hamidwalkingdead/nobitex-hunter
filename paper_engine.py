@@ -13,6 +13,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+from engine_core import round_trip_pnl
 from execution_model import simulate_market_fill
 from market_data import fetch_all_orderbooks, fetch_orderbook
 from paper_execution import record_paper_fill
@@ -65,6 +66,7 @@ def _run_paper_engine_cycle(
     top_n=15,
     max_spread=0.004,
     min_net_return=0.002,
+    take_profit=0.012,
     buy_fee_rate=0.0025,
     sell_fee_rate=0.0025,
     max_slippage_rate=0.005,
@@ -179,7 +181,7 @@ def _run_paper_engine_cycle(
             trade_notional=trade_size, top_n=top_n, max_spread=max_spread,
             buy_fee=buy_fee_rate, sell_fee=sell_fee_rate,
             buy_slippage=estimated_slippage_rate, sell_slippage=estimated_slippage_rate,
-            min_net_return=min_net_return,
+            take_profit=take_profit, min_net_return=min_net_return,
         )
     except Exception as exc:
         return {
@@ -232,6 +234,19 @@ def _run_paper_engine_cycle(
             candle_time = candidate.get("signal_candle_time")
             if not isinstance(candle_time, int) or isinstance(candle_time, bool):
                 raise ValueError("scanner did not provide a valid signal candle timestamp")
+            actual_buy_fill = simulate_market_fill(
+                book, "BUY", market, quote_notional=trade_size,
+                fee_rate=buy_fee_rate, max_slippage_rate=max_slippage_rate,
+                now_ms=int(time.time() * 1000),
+            )
+            spread = (actual_buy_fill["best_ask"] - actual_buy_fill["best_bid"]) / actual_buy_fill["best_ask"]
+            projected_exit_bid = actual_buy_fill["best_ask"] * (1.0 + take_profit) * (1.0 - spread)
+            actual_edge = round_trip_pnl(
+                trade_size, actual_buy_fill["price"], projected_exit_bid,
+                buy_fee_rate, sell_fee_rate, 0.0, estimated_slippage_rate,
+            )
+            if actual_edge["net_return"] < min_net_return:
+                raise ValueError("actual depth-weighted entry leaves insufficient net edge")
             recorded = record_paper_fill(
                 book, "BUY", market,
                 event_id="BUY:" + market + ":" + str(candle_time),
