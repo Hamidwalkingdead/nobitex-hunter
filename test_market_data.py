@@ -58,7 +58,7 @@ class MarketDataTests(unittest.TestCase):
         from unittest.mock import patch
         from market_data import fetch_closed_ohlcv
         now = 2_000_040
-        def payload_for(params):
+        def payload_for(path, params):
             stamps = list(range(params["from"], params["to"], 60))
             return {
                 "s": "ok", "t": stamps,
@@ -79,7 +79,7 @@ class MarketDataTests(unittest.TestCase):
         from market_data import fetch_closed_ohlcv
         now = 2_000_040
         calls = {"count": 0}
-        def payload_for(params):
+        def payload_for(path, params):
             calls["count"] += 1
             if calls["count"] == 1:
                 return {"s": "no_data"}
