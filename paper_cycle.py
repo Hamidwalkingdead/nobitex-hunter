@@ -49,7 +49,7 @@ def run_cycle(state_path, trades_path, trade_size=10_000_000, top_n=15,
             continue
         risk = evaluate_entry_risk(
             state, trades, candidate["market"], trade_size,
-            now=datetime.now(),
+            now=datetime.now().astimezone(),
         )
         allowed = bool(monitor["entry_allowed"] and risk["allowed"])
         reasons = list(monitor.get("entry_block_reasons", []))
