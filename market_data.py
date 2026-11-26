@@ -164,3 +164,56 @@ def fetch_closed_candles(market, interval_minutes=5, lookback_seconds=86400, now
     return [row["close"] for row in fetch_closed_ohlcv(
         market, interval_minutes, lookback_seconds, now
     )]
+
+
+
+def fetch_position_quotes(positions, max_age_seconds=30, now_ms=None):
+    """Fetch fresh executable bid/ask quotes for every open position, independent of scan top-N."""
+    now_ms = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    markets = sorted({str(p.get("market", "")) for p in positions if p.get("market")})
+    if not markets:
+        return {"quotes": {}, "errors": [], "bulk_market_count": 0,
+                "fallback_markets": [], "mode": "POSITION_QUOTES_READ_ONLY"}
+
+    try:
+        books = fetch_all_orderbooks(max_age_seconds=max_age_seconds, now_ms=now_ms)
+        bulk_error = None
+    except Exception as exc:
+        books = {}
+        bulk_error = str(exc)[:180]
+
+    quotes, errors, fallback = {}, [], []
+    for market in markets:
+        book = books.get(market)
+        source = "bulk_all"
+        if book is None:
+            fallback.append(market)
+            source = "single_market_fallback"
+            try:
+                book = fetch_orderbook(market, max_age_seconds=max_age_seconds, now_ms=now_ms)
+            except Exception as exc:
+                errors.append({"market": market, "error": str(exc)[:180]})
+                continue
+        try:
+            bid = float(book["bids"][0][0])
+            ask = float(book["asks"][0][0])
+            stamp = int(book["last_update"])
+            age_ms = now_ms - stamp
+            if bid <= 0 or ask < bid or stamp <= 0 or age_ms < -5000 or age_ms > max_age_seconds * 1000:
+                raise ValueError("invalid or stale executable quote")
+            quotes[market] = {
+                "bid": bid, "ask": ask, "last_update": stamp,
+                "source": source,
+            }
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            errors.append({"market": market, "error": str(exc)[:180]})
+
+    if bulk_error:
+        errors.insert(0, {"market": "*", "error": "bulk_orderbook: " + bulk_error})
+    return {
+        "quotes": quotes,
+        "errors": errors,
+        "bulk_market_count": len(books),
+        "fallback_markets": fallback,
+        "mode": "POSITION_QUOTES_READ_ONLY",
+    }
