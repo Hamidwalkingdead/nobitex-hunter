@@ -75,7 +75,7 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
                     stop_net_return=-0.02, take_net_return=0.012,
                     max_hold_candles=36, cooldown_candles=6,
                     max_daily_loss_ratio=0.02, max_consecutive_losses=3):
-    """Replay one market; enter next candle open, use stop-first intrabar fills."""
+    """Replay one market with next-open fills, stop-first exits, and adverse intrabar drawdown."""
     rows = _valid_candles(candles)
     try:
         initial_balance, trade_size, buy_fee, sell_fee, spread_rate, \
