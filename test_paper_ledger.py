@@ -53,7 +53,7 @@ class PaperLedgerTests(unittest.TestCase):
     def test_invalid_position_exit_thresholds_are_rejected(self):
         event = self.event("buy-bad-target", "BUY", 100, 1, 0.5)
         event["metadata"] = {"take_net_return": 0, "stop_net_return": -0.02}
-        with self.assertRaisesRegex(ValueError, "exit thresholds"):
+        with self.assertRaisesRegex(ValueError, "take_net_return"):
             commit_event(event, self.events, self.snapshot, self.initial)
 
     def test_duplicate_event_id_is_idempotent(self):
