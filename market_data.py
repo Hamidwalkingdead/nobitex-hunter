@@ -84,6 +84,29 @@ def fetch_all_stats():
     return normalize_stats(_get_json("/market/stats", {"dstCurrency": "rls"}))
 
 
+def fetch_all_orderbooks(max_age_seconds=30, now_ms=None):
+    """Fetch all public order books in one request; return normalized market keys."""
+    payload = _get_json("/v3/orderbook/all")
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        raise ValueError("invalid all-orderbooks response")
+    now_ms = int(time.time() * 1000) if now_ms is None else int(now_ms)
+    result = {}
+    for symbol, row in payload.items():
+        if symbol in ("status", "message", "code") or not isinstance(row, dict):
+            continue
+        if not symbol.endswith("IRT"):
+            continue
+        bids, asks = row.get("bids"), row.get("asks")
+        stamp = _number(row.get("lastUpdate"), 0)
+        if not isinstance(bids, list) or not isinstance(asks, list) or not bids or not asks:
+            continue
+        if stamp <= 0 or now_ms - stamp > max_age_seconds * 1000 or stamp > now_ms + 5000:
+            continue
+        market = symbol[:-3].lower() + "-rls"
+        result[market] = {"bids": bids, "asks": asks, "last_update": int(stamp)}
+    return result
+
+
 def fetch_orderbook(market, max_age_seconds=30, now_ms=None):
     symbol = symbol_for_market(market)
     payload = _get_json("/v3/orderbook/" + symbol)
