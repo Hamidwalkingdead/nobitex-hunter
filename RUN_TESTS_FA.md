@@ -14,7 +14,7 @@ git checkout -B audit/v2-engine origin/audit/v2-engine
 cd ~/nobitex-hunter-bridge
 python -m unittest discover -v
 ```
-انتظار فعلی: ۳۵ آزمون موفق.
+آخرین اجرای تأییدشده GitHub Actions: ۸۵ آزمون موفق با Python 3.11 (Run #54). برای اجرای مجدد محلی از دستور بالا استفاده کن؛ نتیجه اجرای گوشی هنوز جداگانه تأیید نشده است.
 
 ## ۳) ممیزی فقط‌خواندنی فایل‌های واقعی گوشی
 ```bash
