@@ -1,0 +1,41 @@
+name: Public OHLCV backtest
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backtest.py"
+      - "market_data.py"
+      - "engine_core.py"
+      - "public_backtest_batch.py"
+      - ".github/workflows/public-backtest.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  public-backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Run 30-day public OHLCV paper backtests
+        run: |
+          python public_backtest_batch.py \
+            --days 30 \
+            --interval 60 \
+            --trade-size 10000000 \
+            --output public_backtest_report.json
+      - name: Upload public backtest report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nobitex-public-backtest-report
+          path: public_backtest_report.json
+          if-no-files-found: warn
