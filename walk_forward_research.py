@@ -99,7 +99,7 @@ def run_walk_forward(markets=("btc-rls", "eth-rls", "xrp-rls", "xaut-rls"),
         "markets": {},
     }
     holdout_seconds = holdout_days * 86400
-    min_required = int(days * 60 / interval_minutes * 0.80)
+    min_required = int(days * 24 * 60 / interval_minutes * 0.80)
     for market in markets:
         try:
             candles = fetch_closed_ohlcv(
@@ -110,7 +110,7 @@ def run_walk_forward(markets=("btc-rls", "eth-rls", "xrp-rls", "xaut-rls"),
                 raise ValueError("insufficient candle history: " + str(len(candles)))
             cutoff = candles[-1]["time"] - holdout_seconds
             split_index = next((i for i, row in enumerate(candles) if row["time"] >= cutoff), len(candles))
-            if split_index < 110 or len(candles) - split_index < int(holdout_days * 60 / interval_minutes * 0.70):
+            if split_index < 110 or len(candles) - split_index < int(holdout_days * 24 * 60 / interval_minutes * 0.70):
                 raise ValueError("insufficient train or holdout candles")
             market_result = {
                 "ok": True,
