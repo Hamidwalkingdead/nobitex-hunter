@@ -124,6 +124,12 @@ def fetch_orderbook(market, max_age_seconds=30, now_ms=None):
 
 
 def fetch_closed_ohlcv(market, interval_minutes=5, lookback_seconds=86400, now=None):
+    """Fetch all closed OHLCV candles using bounded UDF time windows.
+
+    Nobitex UDF responses are capped; requests are paginated in 400-candle
+    windows so a 30-day hourly backtest does not silently replay only the
+    newest ~500 candles.
+    """
     now = time.time() if now is None else float(now)
     try:
         lookback_seconds = float(lookback_seconds)
@@ -133,40 +139,66 @@ def fetch_closed_ohlcv(market, interval_minutes=5, lookback_seconds=86400, now=N
             or interval_minutes < 1 or not math.isfinite(now)
             or not math.isfinite(lookback_seconds) or lookback_seconds <= 0):
         raise ValueError("invalid candle request range")
-    payload = _get_json("/market/udf/history", {
-        "symbol": symbol_for_market(market),
-        "resolution": str(interval_minutes),
-        "from": int(now - lookback_seconds),
-        "to": int(now),
-    })
-    if payload.get("s") != "ok":
-        raise ValueError("candle history unavailable for " + market + ": " + str(payload.get("s")))
-    names = ("t", "o", "h", "l", "c", "v")
-    arrays = [payload.get(name) for name in names]
-    if any(not isinstance(values, list) for values in arrays):
-        raise ValueError("malformed OHLCV arrays for " + market)
-    if len({len(values) for values in arrays}) != 1:
-        raise ValueError("OHLCV array length mismatch for " + market)
 
-    rows = []
-    for values in zip(*arrays):
-        stamp, opn, high, low, close, volume = values
-        stamp = int(stamp)
-        opn, high, low, close, volume = map(float, (opn, high, low, close, volume))
-        if not all(math.isfinite(value) for value in (opn, high, low, close, volume)):
-            raise ValueError("non-finite OHLCV value for " + market)
-        if stamp + interval_minutes * 60 > now:
-            continue
-        if min(opn, high, low, close) <= 0 or volume < 0:
-            raise ValueError("invalid OHLCV value for " + market)
-        if high < max(opn, close, low) or low > min(opn, close, high):
-            raise ValueError("inconsistent OHLC values for " + market)
-        rows.append({"time": stamp, "open": opn, "high": high,
-                     "low": low, "close": close, "volume": volume})
-    rows.sort(key=lambda row: row["time"])
-    if len({row["time"] for row in rows}) != len(rows):
-        raise ValueError("duplicate candle timestamps for " + market)
-    return rows
+    interval_seconds = interval_minutes * 60
+    end_time = int(now)
+    start_time = int(math.floor((now - lookback_seconds) / interval_seconds) * interval_seconds)
+    chunk_seconds = interval_seconds * 400
+    request_count = max(1, math.ceil((end_time - start_time) / chunk_seconds))
+    if request_count > 100:
+        raise ValueError("candle request requires more than 100 pages")
+
+    rows_by_time = {}
+    cursor = start_time
+    while cursor < end_time:
+        chunk_end = min(end_time, cursor + chunk_seconds)
+        payload = _get_json("/market/udf/history", {
+            "symbol": symbol_for_market(market),
+            "resolution": str(interval_minutes),
+            "from": cursor,
+            "to": chunk_end,
+        })
+        if payload.get("s") != "ok":
+            raise ValueError("candle history unavailable for " + market + ": " + str(payload.get("s")))
+        names = ("t", "o", "h", "l", "c", "v")
+        arrays = [payload.get(name) for name in names]
+        if any(not isinstance(values, list) for values in arrays):
+            raise ValueError("malformed OHLCV arrays for " + market)
+        if len({len(values) for values in arrays}) != 1:
+            raise ValueError("OHLCV array length mismatch for " + market)
+
+        for values in zip(*arrays):
+            raw_stamp, opn, high, low, close, volume = values
+            if isinstance(raw_stamp, bool):
+                raise ValueError("invalid candle timestamp for " + market)
+            stamp_number = float(raw_stamp)
+            if not math.isfinite(stamp_number) or not stamp_number.is_integer():
+                raise ValueError("invalid candle timestamp for " + market)
+            stamp = int(stamp_number)
+            if stamp < cursor - interval_seconds or stamp > chunk_end:
+                raise ValueError("OHLCV response outside requested page for " + market)
+            # Use half-open pages; a boundary candle belongs to the next page.
+            if stamp < cursor or stamp >= chunk_end:
+                continue
+            opn, high, low, close, volume = map(float, (opn, high, low, close, volume))
+            if not all(math.isfinite(value) for value in (opn, high, low, close, volume)):
+                raise ValueError("non-finite OHLCV value for " + market)
+            if stamp + interval_seconds > now:
+                continue
+            if min(opn, high, low, close) <= 0 or volume < 0:
+                raise ValueError("invalid OHLCV value for " + market)
+            if high < max(opn, close, low) or low > min(opn, close, high):
+                raise ValueError("inconsistent OHLC values for " + market)
+            row = {"time": stamp, "open": opn, "high": high,
+                   "low": low, "close": close, "volume": volume}
+            if stamp in rows_by_time:
+                if rows_by_time[stamp] != row:
+                    raise ValueError("conflicting duplicate candle timestamp for " + market)
+                raise ValueError("duplicate candle timestamp for " + market)
+            rows_by_time[stamp] = row
+        cursor = chunk_end
+
+    return [rows_by_time[stamp] for stamp in sorted(rows_by_time)]
 
 
 def fetch_closed_candles(market, interval_minutes=5, lookback_seconds=86400, now=None):
