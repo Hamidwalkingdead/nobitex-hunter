@@ -159,6 +159,22 @@ class PaperLedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "timezone"):
             commit_event(event, self.events, self.snapshot, self.initial)
 
+    def test_legacy_user_state_and_trade_paths_are_protected(self):
+        from paper_ledger import validate_ledger_paths
+        legacy_state = Path.home() / "nobitex_hunter" / "state.json"
+        legacy_trades = Path.home() / "nobitex_hunter" / "trades.csv"
+        with self.assertRaisesRegex(ValueError, "legacy user paper files are protected"):
+            validate_ledger_paths(self.events, legacy_state)
+        with self.assertRaisesRegex(ValueError, "legacy user paper files are protected"):
+            validate_ledger_paths(self.events, legacy_trades)
+
+    def test_event_and_snapshot_must_be_separate_jsonl_and_json_files(self):
+        from paper_ledger import validate_ledger_paths
+        with self.assertRaisesRegex(ValueError, "different files"):
+            validate_ledger_paths(self.events, self.events)
+        with self.assertRaisesRegex(ValueError, "requires separate"):
+            validate_ledger_paths(self.root / "events.csv", self.snapshot)
+
     def test_boolean_financial_values_are_rejected(self):
         event = self.event("buy-bool", "BUY", True, 1, 0.5)
         with self.assertRaisesRegex(ValueError, "boolean"):
