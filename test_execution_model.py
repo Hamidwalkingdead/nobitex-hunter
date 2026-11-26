@@ -18,8 +18,9 @@ class ExecutionModelTests(unittest.TestCase):
             fee_rate=0.001, max_slippage_rate=0.02, now_ms=self.now_ms,
         )
         self.assertAlmostEqual(result["notional"], 1010)
-        self.assertAlmostEqual(result["quantity"], 10)
-        self.assertAlmostEqual(result["price"], 101)
+        expected_quantity = 5 + 505 / 102
+        self.assertAlmostEqual(result["quantity"], expected_quantity)
+        self.assertAlmostEqual(result["price"], 1010 / expected_quantity)
         self.assertAlmostEqual(result["fee"], 1.01)
         self.assertEqual(result["mode"], "DEPTH_WEIGHTED_PAPER_FILL_ONLY")
         self.assertEqual(result["orders_submitted"], 0)
