@@ -9,7 +9,7 @@
 - `~/nobitex_hunter_v2/paper_events.jsonl`: دفتر رویدادهای الحاقی و مرجع اصلی حسابداری
 - `~/nobitex_hunter_v2/paper_state.json`: تصویر وضعیت اتمیک و قابل‌بازسازی
 
-فایل‌های قدیمی `~/nobitex_hunter/state.json` و `~/nobitex_hunter/trades.csv` نباید به‌عنوان مقصد نوشتن استفاده شوند.
+فایل‌های قدیمی `~/nobitex_hunter/state.json` و `~/nobitex_hunter/trades.csv` نباید به‌عنوان مقصد نوشتن استفاده شوند؛ کد نیز این مسیرهای دقیق را مسدود می‌کند.
 
 ## مدل حسابداری
 - خرید: موجودی نقد به‌اندازه ارزش پرشدن به‌علاوه کارمزد خرید کم می‌شود.
