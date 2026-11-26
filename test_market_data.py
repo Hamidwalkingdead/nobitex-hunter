@@ -54,6 +54,47 @@ class MarketDataTests(unittest.TestCase):
         self.assertEqual([row["close"] for row in rows], [10.5, 11.5])
         self.assertEqual([row["volume"] for row in rows], [100, 200])
 
+    def test_fetch_closed_ohlcv_paginates_more_than_400_candles(self):
+        from unittest.mock import patch
+        from market_data import fetch_closed_ohlcv
+        now = 2_000_040
+        def payload_for(params):
+            stamps = list(range(params["from"], params["to"], 60))
+            return {
+                "s": "ok", "t": stamps,
+                "o": [100] * len(stamps), "h": [101] * len(stamps),
+                "l": [99] * len(stamps), "c": [100] * len(stamps),
+                "v": [10] * len(stamps),
+            }
+        with patch("market_data._get_json", side_effect=payload_for) as request:
+            rows = fetch_closed_ohlcv("btc-rls", interval_minutes=1,
+                                      lookback_seconds=500 * 60, now=now)
+        self.assertEqual(len(rows), 500)
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(rows[0]["time"], now - 500 * 60)
+        self.assertEqual(rows[-1]["time"] + 60, now)
+
+    def test_fetch_closed_ohlcv_continues_after_no_data_page(self):
+        from unittest.mock import patch
+        from market_data import fetch_closed_ohlcv
+        now = 2_000_040
+        calls = {"count": 0}
+        def payload_for(params):
+            calls["count"] += 1
+            if calls["count"] == 1:
+                return {"s": "no_data"}
+            stamps = list(range(params["from"], params["to"], 60))
+            return {
+                "s": "ok", "t": stamps,
+                "o": [100] * len(stamps), "h": [101] * len(stamps),
+                "l": [99] * len(stamps), "c": [100] * len(stamps),
+                "v": [10] * len(stamps),
+            }
+        with patch("market_data._get_json", side_effect=payload_for):
+            rows = fetch_closed_ohlcv("btc-rls", interval_minutes=1,
+                                      lookback_seconds=500 * 60, now=now)
+        self.assertEqual(len(rows), 100)
+
     def test_fetch_closed_ohlcv_rejects_boolean_interval(self):
         from market_data import fetch_closed_ohlcv
         with self.assertRaises(ValueError):
