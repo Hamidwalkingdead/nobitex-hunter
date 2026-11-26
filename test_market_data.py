@@ -73,9 +73,9 @@ class MarketDataTests(unittest.TestCase):
             "btc-rls": {"bids": [["100", "2"]], "asks": [["101", "3"]], "last_update": now - 1000}
         }
         fallback_book = {"bids": [["200", "2"]], "asks": [["201", "3"]], "last_update": now - 2000}
-        with patch("market_data.fetch_all_orderbooks", return_value=books), \\
-             patch("market_data.fetch_orderbook", return_value=fallback_book) as fallback:
-            result = fetch_position_quotes(positions, now_ms=now)
+        with patch("market_data.fetch_all_orderbooks", return_value=books):
+            with patch("market_data.fetch_orderbook", return_value=fallback_book) as fallback:
+                result = fetch_position_quotes(positions, now_ms=now)
         fallback.assert_called_once_with("eth-rls", max_age_seconds=30, now_ms=now)
         self.assertEqual(set(result["quotes"]), {"btc-rls", "eth-rls"})
         self.assertEqual(result["quotes"]["btc-rls"]["source"], "bulk_all")
@@ -85,9 +85,9 @@ class MarketDataTests(unittest.TestCase):
         from unittest.mock import patch
         from market_data import fetch_position_quotes
         now = 1_800_000_000_000
-        with patch("market_data.fetch_all_orderbooks", return_value={}), \\
-             patch("market_data.fetch_orderbook", side_effect=RuntimeError("offline")):
-            result = fetch_position_quotes([{"market": "x-rls"}], now_ms=now)
+        with patch("market_data.fetch_all_orderbooks", return_value={}):
+            with patch("market_data.fetch_orderbook", side_effect=RuntimeError("offline")):
+                result = fetch_position_quotes([{"market": "x-rls"}], now_ms=now)
         self.assertEqual(result["quotes"], {})
         self.assertEqual(result["errors"][0]["market"], "x-rls")
         self.assertIn("offline", result["errors"][0]["error"])
