@@ -69,3 +69,18 @@
 - GitHub Actions برای اجرای خودکار تست‌های بدون وابستگی اضافه شد.
 - آخرین اجرای CI روی commit `c4ac630fdd350c4088e2c49725ccfae4e8ac857c`: **63 تست موفق، صفر شکست**.
 - این نتیجه فقط تست‌های واحد روی GitHub runner را تأیید می‌کند؛ هنوز آزمون زنده API نوبیتکس، بک‌تست تاریخی و اجرای طولانی‌مدت Paper Trading محسوب نمی‌شود.
+
+
+## Historical backtest v1 (research only)
+
+- `backtest.py` replays closed public OHLCV candles; it enters at the next candle open to avoid same-candle lookahead.
+- Stops and targets use estimated net prices after both-side fees, modeled spread, and slippage.
+- If a candle touches both stop and target, stop-loss is assumed first (conservative ordering).
+- Historical order books are not available from this public candle endpoint. Spread and slippage are assumptions, not measured historical fills; depth, queue position, partial fills, and market impact are not modeled.
+- The backtest does not write `state.json` or `trades.csv`, and it never submits orders.
+- Results must not be treated as proof of profitability. Validate across multiple periods and markets, include out-of-sample periods, and compare against paper trading before considering any live execution.
+
+## Fail-closed diagnostics
+
+- Position monitor output now includes pending exit markets and explicit entry-block reasons.
+- The paper-cycle coordinator returns no proposals if the position monitor or market scanner fails.
