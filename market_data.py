@@ -1,4 +1,4 @@
-"""Public, read-only Nobitex market-data adapter for paper trading.
+"""Public, read-only Nobitex adapter with validated closed-candle history for paper trading.
 
 No credentials, private endpoints, or order placement are used.
 """
