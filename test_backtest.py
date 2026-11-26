@@ -106,14 +106,15 @@ class BacktestTests(unittest.TestCase):
         from unittest.mock import patch
         with patch("backtest._signal", return_value=True):
             result = backtest_market(flat_candles(3), max_hold_candles=1,
-                                     cooldown_candles=0)
+                                     cooldown_candles=0, stop_net_return=-0.02)
         self.assertEqual(result["trades"], 1)
         self.assertEqual(result["trade_log"][0]["reason"], "max_holding_time")
 
     def test_open_position_is_closed_at_end_of_data(self):
         from unittest.mock import patch
         with patch("backtest._signal", return_value=True):
-            result = backtest_market(flat_candles(2), cooldown_candles=0)
+            result = backtest_market(flat_candles(2), cooldown_candles=0,
+                                     stop_net_return=-0.02)
         self.assertEqual(result["trades"], 1)
         self.assertEqual(result["trade_log"][0]["reason"], "end_of_data")
 
@@ -123,7 +124,8 @@ class BacktestTests(unittest.TestCase):
         target = _net_trigger_price(100.0, 0.012, 0.0025, 0.0025, 0.004, 0.0005)
         candles[2]["high"] = target * 1.01
         with patch("backtest._signal", return_value=True):
-            result = backtest_market(candles, cooldown_candles=0)
+            result = backtest_market(candles, cooldown_candles=0,
+                                     stop_net_return=-0.02)
         self.assertEqual(result["trades"], 1)
         self.assertEqual(result["trade_log"][0]["reason"], "take_profit")
         self.assertGreater(result["trade_log"][0]["net_profit"], 0)
