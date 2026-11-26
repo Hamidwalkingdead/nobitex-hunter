@@ -1,0 +1,36 @@
+{
+  "balance": 48442379.65005022,
+  "positions": [
+    {
+      "market": "eth-rls",
+      "entry": 5000000000.0,
+      "amount": 10000000,
+      "opened": 1795655516.7900026
+    },
+    {
+      "market": "pump-rls",
+      "entry": 7738.8,
+      "amount": 10000000,
+      "opened": 1795661312.905674
+    },
+    {
+      "market": "xrp-rls",
+      "entry": 2807710.0,
+      "amount": 10000000,
+      "opened": 1795661921.7368443
+    },
+    {
+      "market": "gram-rls",
+      "entry": 2864200.0,
+      "amount": 10000000,
+      "opened": 1795663752.9191198
+    },
+    {
+      "market": "btc-rls",
+      "entry": 179149989930.0,
+      "amount": 10000000,
+      "opened": 1795666193.164763
+    }
+  ],
+  "profit": -1557620.34994979
+}
