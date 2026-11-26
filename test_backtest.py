@@ -152,11 +152,20 @@ class BacktestTests(unittest.TestCase):
         self.assertEqual(result["trades"], 1)
         self.assertEqual(result["trade_log"][0]["reason"], "stop_loss")
 
-    def test_drawdown_metric_discloses_realized_only_basis(self):
+    def test_drawdown_captures_adverse_intrabar_open_position_value(self):
+        from unittest.mock import patch
+        candles = flat_candles(3)
+        candles[1]["low"] = 99.5
+        with patch("backtest._signal", return_value=True):
+            result = backtest_market(candles, cooldown_candles=0)
+        realized_loss_ratio = abs(result["net_profit"]) / 100_000_000
+        self.assertGreater(result["max_drawdown"], realized_loss_ratio)
+
+    def test_drawdown_metric_discloses_intrabar_basis(self):
         result = backtest_market(flat_candles())
         self.assertEqual(
             result["drawdown_basis"],
-            "realized_balance_only_unrealized_intrabar_drawdown_not_modeled",
+            "close_marked_peak_to_adverse_intrabar_low_including_open_position_pnl",
         )
 
 if __name__ == "__main__":
