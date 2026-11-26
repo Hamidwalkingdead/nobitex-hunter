@@ -13,6 +13,9 @@ def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
               buy_slippage=0.0005, sell_slippage=0.0005,
               take_profit=0.012, min_net_return=0.002,
               max_candle_age_seconds=900):
+    max_candle_age_seconds = float(max_candle_age_seconds)
+    if not math.isfinite(max_candle_age_seconds) or max_candle_age_seconds <= 0:
+        raise ValueError("max_candle_age_seconds must be finite and positive")
     markets = fetch_all_stats()
     prices = {
         name: {"bid": row["bid"], "ask": row["ask"], "spread": row["spread"]}
