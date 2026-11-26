@@ -5,9 +5,13 @@ It uses public market data only and never submits exchange orders.
 """
 from __future__ import annotations
 
+import fcntl
 import math
+import os
 import time
+from contextlib import contextmanager
 from datetime import datetime
+from pathlib import Path
 
 from execution_model import simulate_market_fill
 from market_data import fetch_all_orderbooks, fetch_orderbook
@@ -53,7 +57,7 @@ def _risk_inputs(state, events):
     return {"balance": state["cash_balance"], "positions": positions}, trades
 
 
-def run_paper_engine_cycle(
+def _run_paper_engine_cycle(
     events_path,
     snapshot_path,
     initial_balance=100_000_000,
@@ -95,7 +99,7 @@ def run_paper_engine_cycle(
         raise ValueError("invalid exit or slippage thresholds") from exc
     if (not math.isfinite(stop_net_return) or not math.isfinite(take_net_return)
             or not math.isfinite(max_hold_seconds) or not math.isfinite(estimated_slippage_rate)
-            or stop_net_return >= 0 or take_net_return <= 0
+            or stop_net_return <= -1 or stop_net_return >= 0 or take_net_return <= 0
             or max_hold_seconds <= 0 or not 0 <= estimated_slippage_rate < 1
             or not 0 <= max_slippage_rate < 1
             or not 0 <= buy_fee_rate < 1 or not 0 <= sell_fee_rate < 1):
@@ -272,3 +276,22 @@ def run_paper_engine_cycle(
         "orders_submitted": 0,
         "ledger_written": any(not row["duplicate_event"] for row in exit_fills + entry_fills),
     }
+
+
+@contextmanager
+def _exclusive_cycle_lock(events_path):
+    journal = Path(events_path)
+    journal.parent.mkdir(parents=True, exist_ok=True)
+    lock_path = str(journal) + ".cycle.lock"
+    with open(lock_path, "a+", encoding="utf-8") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def run_paper_engine_cycle(events_path, snapshot_path, *args, **kwargs):
+    """Serialize cycles sharing a journal so scans cannot race each other."""
+    with _exclusive_cycle_lock(events_path):
+        return _run_paper_engine_cycle(events_path, snapshot_path, *args, **kwargs)
