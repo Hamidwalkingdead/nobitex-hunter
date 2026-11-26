@@ -1,6 +1,6 @@
 import unittest
 
-from backtest import backtest_market
+from backtest import backtest_market, run_public_market_backtest
 
 
 def flat_candles(count=80):
@@ -38,6 +38,18 @@ class BacktestTests(unittest.TestCase):
         candles[10]["time"] = candles[9]["time"]
         with self.assertRaises(ValueError):
             backtest_market(candles)
+
+    def test_public_backtest_uses_closed_candle_adapter(self):
+        from unittest.mock import patch
+        with patch("market_data.fetch_closed_ohlcv", return_value=flat_candles()) as fetch:
+            result = run_public_market_backtest("btc-rls", days=7, interval_minutes=15)
+        fetch.assert_called_once()
+        self.assertEqual(result["history_request"]["days"], 7)
+        self.assertEqual(result["history_request"]["interval_minutes"], 15)
+
+    def test_public_backtest_rejects_excessive_history_window(self):
+        with self.assertRaises(ValueError):
+            run_public_market_backtest("btc-rls", days=366)
 
     def test_rejects_trade_size_above_initial_balance(self):
         with self.assertRaises(ValueError):
