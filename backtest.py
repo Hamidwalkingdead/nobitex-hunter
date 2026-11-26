@@ -122,6 +122,7 @@ def _signal(closes, volumes, params=None):
         params["rsi_period"] + 2,
         params["volume_period"],
         params["volatility_period"] + 1,
+        params["breakout_lookback"] + 1,
         7,
     )
     if len(closes) < minimum_history or len(volumes) < params["volume_period"]:
