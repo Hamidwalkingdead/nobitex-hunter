@@ -10,14 +10,15 @@ class ScannerTests(unittest.TestCase):
             "eth-rls": {"market": "eth-rls", "bid": 200, "ask": 200.1, "spread": 0.0005, "volume_dst": 2000, "is_closed": False},
             "low-rls": {"market": "low-rls", "bid": 10, "ask": 10.1, "spread": 0.01, "volume_dst": 3000, "is_closed": False},
         }
-        candles = [{"close": 100 + i * .12 + .6 * __import__("math").sin(i * 1.5), "volume": 100} for i in range(60)]
+        candles = [{"time": 1_800_000_000 + i * 300, "close": 100 + i * .12 + .6 * __import__("math").sin(i * 1.5), "volume": 100} for i in range(60)]
         candles[-3]["volume"] = 180
         candles[-2]["volume"] = 190
         candles[-1]["volume"] = 200
         book = {"bids": [["100", "10000"], ["99.9", "10000"]],
                 "asks": [["100.1", "10000"], ["100.2", "10000"]],
                 "last_update": 1}
-        with patch.object(scanner, "fetch_all_stats", return_value=markets), \
+        with patch.object(scanner.time, "time", return_value=1_800_018_001), \
+             patch.object(scanner, "fetch_all_stats", return_value=markets), \
              patch.object(scanner, "fetch_all_orderbooks", return_value={}), \
              patch.object(scanner, "fetch_orderbook", return_value=book), \
              patch.object(scanner, "fetch_closed_ohlcv", return_value=candles):
@@ -36,7 +37,8 @@ class ScannerTests(unittest.TestCase):
                                "spread": .001, "volume_dst": 1000, "is_closed": False}}
         book = {"bids": [["100", "10000"]], "asks": [["100.1", "10000"]], "last_update": 1}
         candles = [{"close": 100 + i * .12 + .6 * __import__("math").sin(i * 1.5), "volume": 100} for i in range(60)]
-        with patch.object(scanner, "fetch_all_stats", return_value=markets), \
+        with patch.object(scanner.time, "time", return_value=1_800_018_001), \
+             patch.object(scanner, "fetch_all_stats", return_value=markets), \
              patch.object(scanner, "fetch_all_orderbooks", return_value={"btc-rls": book}), \
              patch.object(scanner, "fetch_orderbook") as fallback, \
              patch.object(scanner, "fetch_closed_ohlcv", return_value=candles):
@@ -44,6 +46,22 @@ class ScannerTests(unittest.TestCase):
         fallback.assert_not_called()
         self.assertEqual(result["ranked"][0]["orderbook_source"], "bulk_all")
         self.assertEqual(result["fallback_markets"], [])
+
+    def test_stale_candles_are_rejected_before_scoring(self):
+        markets = {"btc-rls": {"market": "btc-rls", "bid": 100, "ask": 100.1,
+                               "spread": .001, "volume_dst": 1000, "is_closed": False}}
+        candles = [{"time": 1_800_000_000 + i * 300,
+                    "close": 100 + i * .12, "volume": 100} for i in range(60)]
+        book = {"bids": [["100", "10000"]], "asks": [["100.1", "10000"]],
+                "last_update": 1}
+        with patch.object(scanner.time, "time", return_value=1_800_100_000), \
+             patch.object(scanner, "fetch_all_stats", return_value=markets), \
+             patch.object(scanner, "fetch_all_orderbooks", return_value={"btc-rls": book}), \
+             patch.object(scanner, "fetch_closed_ohlcv", return_value=candles):
+            result = scanner.scan_once()
+        self.assertEqual(result["ranked"], [])
+        self.assertEqual(len(result["errors"]), 1)
+        self.assertIn("stale or future candle history", result["errors"][0]["error"])
 
     def test_market_failure_is_reported_not_silenced(self):
         markets = {"btc-rls": {"market": "btc-rls", "bid": 100, "ask": 100.1,
