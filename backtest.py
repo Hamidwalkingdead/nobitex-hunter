@@ -217,6 +217,7 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
         "net_profit": balance - initial_balance,
         "ending_balance": balance,
         "max_drawdown": max_drawdown,
+        "drawdown_basis": "realized_balance_only_unrealized_intrabar_drawdown_not_modeled",
         "profit_factor": gross_profit / gross_loss if gross_loss else None,
         "assumptions": {
             "spread_rate": spread_rate, "slippage_rate": slippage_rate,
