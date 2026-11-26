@@ -13,7 +13,7 @@ def evaluate_positions(
     prices,
     now_ms,
     max_age_seconds=30,
-    stop_net_return=-0.008,
+    stop_net_return=-0.02,
     take_net_return=0.012,
     max_hold_seconds=10800,
     buy_fee_rate=0.0025,
