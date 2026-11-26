@@ -1,0 +1,43 @@
+import unittest
+from unittest.mock import patch
+import scanner
+
+
+class ScannerTests(unittest.TestCase):
+    def test_scan_ranks_candidates_and_keeps_all_market_prices(self):
+        markets = {
+            "btc-rls": {"market": "btc-rls", "bid": 100, "ask": 100.1, "spread": 0.001, "volume_dst": 1000, "is_closed": False},
+            "eth-rls": {"market": "eth-rls", "bid": 200, "ask": 200.1, "spread": 0.0005, "volume_dst": 2000, "is_closed": False},
+            "low-rls": {"market": "low-rls", "bid": 10, "ask": 10.1, "spread": 0.01, "volume_dst": 3000, "is_closed": False},
+        }
+        candles = [{"close": 100 + i * .12 + .6 * __import__("math").sin(i * 1.5), "volume": 100} for i in range(60)]
+        candles[-3]["volume"] = 180
+        candles[-2]["volume"] = 190
+        candles[-1]["volume"] = 200
+        book = {"bids": [["100", "10000"], ["99.9", "10000"]],
+                "asks": [["100.1", "10000"], ["100.2", "10000"]],
+                "last_update": 1}
+        with patch.object(scanner, "fetch_all_stats", return_value=markets), \
+             patch.object(scanner, "fetch_orderbook", return_value=book), \
+             patch.object(scanner, "fetch_closed_ohlcv", return_value=candles):
+            result = scanner.scan_once(trade_notional=10000, top_n=5, min_net_return=0.001,
+                                       buy_slippage=0.0001, sell_slippage=0.0001)
+        self.assertEqual(result["market_count"], 3)
+        self.assertEqual(result["candidate_count"], 2)
+        self.assertEqual(set(result["prices"]), set(markets))
+        self.assertEqual(len(result["ranked"]), 2)
+        self.assertEqual(result["mode"], "READ_ONLY_PAPER_SCAN")
+
+    def test_market_failure_is_reported_not_silenced(self):
+        markets = {"btc-rls": {"market": "btc-rls", "bid": 100, "ask": 100.1,
+                              "spread": .001, "volume_dst": 1000, "is_closed": False}}
+        with patch.object(scanner, "fetch_all_stats", return_value=markets), \
+             patch.object(scanner, "fetch_orderbook", side_effect=RuntimeError("book offline")):
+            result = scanner.scan_once()
+        self.assertEqual(len(result["errors"]), 1)
+        self.assertIn("book offline", result["errors"][0]["error"])
+        self.assertEqual(result["ranked"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
