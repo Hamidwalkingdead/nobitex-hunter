@@ -144,6 +144,11 @@ class PaperLedgerTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "timezone"):
             commit_event(event, self.events, self.snapshot, self.initial)
 
+    def test_boolean_financial_values_are_rejected(self):
+        event = self.event("buy-bool", "BUY", True, 1, 0.5)
+        with self.assertRaisesRegex(ValueError, "boolean"):
+            commit_event(event, self.events, self.snapshot, self.initial)
+
     def test_fee_must_be_smaller_than_fill_notional(self):
         with self.assertRaisesRegex(ValueError, "fee must be smaller"):
             commit_event(self.event("buy-fee", "BUY", 100, 1, 100),
