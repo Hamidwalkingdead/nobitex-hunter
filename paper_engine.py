@@ -64,6 +64,7 @@ def run_paper_engine_cycle(
     buy_fee_rate=0.0025,
     sell_fee_rate=0.0025,
     max_slippage_rate=0.005,
+    estimated_slippage_rate=0.0005,
     stop_net_return=-0.02,
     take_net_return=0.012,
     max_hold_seconds=10800,
@@ -80,10 +81,19 @@ def run_paper_engine_cycle(
         raise ValueError("top_n must be a positive integer")
     if not isinstance(max_open_positions, int) or isinstance(max_open_positions, bool) or max_open_positions < 1:
         raise ValueError("max_open_positions must be a positive integer")
-    if stop_net_return >= 0 or take_net_return <= 0 or max_hold_seconds <= 0:
-        raise ValueError("invalid exit thresholds")
+    try:
+        stop_net_return = float(stop_net_return)
+        take_net_return = float(take_net_return)
+        max_hold_seconds = float(max_hold_seconds)
+        estimated_slippage_rate = float(estimated_slippage_rate)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("invalid exit or slippage thresholds") from exc
+    if (not math.isfinite(stop_net_return) or not math.isfinite(take_net_return)
+            or not math.isfinite(max_hold_seconds) or not math.isfinite(estimated_slippage_rate)
+            or stop_net_return >= 0 or take_net_return <= 0
+            or max_hold_seconds <= 0 or estimated_slippage_rate < 0):
+        raise ValueError("invalid exit or slippage thresholds")
 
-    state_report = reconcile_ledger(events_path, snapshot_path, initial_balance)
     events = read_paper_events(events_path)
     state = reconcile_ledger(events_path, snapshot_path, initial_balance)
     now_dt = datetime.now().astimezone()
@@ -110,7 +120,7 @@ def run_paper_engine_cycle(
             fill = simulate_market_fill(
                 book, "SELL", market, quantity=position["quantity"],
                 fee_rate=sell_fee_rate, max_slippage_rate=max_slippage_rate,
-                now_ms=now_ms,
+                now_ms=int(time.time() * 1000),
             )
             entry_cost = float(position["entry_notional"]) + float(position["entry_fee"])
             net_profit = fill["notional"] - fill["fee"] - entry_cost
@@ -136,11 +146,11 @@ def run_paper_engine_cycle(
                 recorded = record_paper_fill(
                     book, "SELL", market,
                     event_id="SELL:" + market + ":" + str(fill["book_timestamp"]),
-                    event_time=now_dt.isoformat(),
+                    event_time=datetime.now().astimezone().isoformat(),
                     events_path=events_path, snapshot_path=snapshot_path,
                     initial_balance=initial_balance,
                     quantity=position["quantity"], fee_rate=sell_fee_rate,
-                    max_slippage_rate=max_slippage_rate, now_ms=now_ms,
+                    max_slippage_rate=max_slippage_rate, now_ms=int(time.time() * 1000),
                 )
                 state = recorded["state"]
                 exit_fills.append({
@@ -156,7 +166,7 @@ def run_paper_engine_cycle(
         scan = scan_once(
             trade_notional=trade_size, top_n=top_n, max_spread=max_spread,
             buy_fee=buy_fee_rate, sell_fee=sell_fee_rate,
-            buy_slippage=max_slippage_rate, sell_slippage=max_slippage_rate,
+            buy_slippage=estimated_slippage_rate, sell_slippage=estimated_slippage_rate,
             min_net_return=min_net_return,
         )
     except Exception as exc:
@@ -211,11 +221,11 @@ def run_paper_engine_cycle(
             recorded = record_paper_fill(
                 book, "BUY", market,
                 event_id="BUY:" + market + ":" + str(candle_time),
-                event_time=now_dt.isoformat(),
+                event_time=datetime.now().astimezone().isoformat(),
                 events_path=events_path, snapshot_path=snapshot_path,
                 initial_balance=initial_balance,
                 quote_notional=trade_size, fee_rate=buy_fee_rate,
-                max_slippage_rate=max_slippage_rate, now_ms=now_ms,
+                max_slippage_rate=max_slippage_rate, now_ms=int(time.time() * 1000),
             )
             state = recorded["state"]
             entry_fills.append({
@@ -251,5 +261,5 @@ def run_paper_engine_cycle(
         "bulk_orderbook_error": bulk_book_error,
         "errors": errors,
         "orders_submitted": 0,
-        "ledger_written": bool(exit_fills or entry_fills),
+        "ledger_written": any(not row["duplicate_event"] for row in exit_fills + entry_fills),
     }
