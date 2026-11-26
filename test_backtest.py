@@ -101,5 +101,61 @@ class BacktestTests(unittest.TestCase):
             backtest_market(flat_candles(), trade_size=200_000_000)
 
 
+
+    def test_max_holding_time_exit(self):
+        from unittest.mock import patch
+        with patch("backtest._signal", return_value=True):
+            result = backtest_market(flat_candles(3), max_hold_candles=1,
+                                     cooldown_candles=0)
+        self.assertEqual(result["trades"], 1)
+        self.assertEqual(result["trade_log"][0]["reason"], "max_holding_time")
+
+    def test_open_position_is_closed_at_end_of_data(self):
+        from unittest.mock import patch
+        with patch("backtest._signal", return_value=True):
+            result = backtest_market(flat_candles(2), cooldown_candles=0)
+        self.assertEqual(result["trades"], 1)
+        self.assertEqual(result["trade_log"][0]["reason"], "end_of_data")
+
+    def test_take_profit_exit(self):
+        from unittest.mock import patch
+        candles = flat_candles(3)
+        target = _net_trigger_price(100.0, 0.012, 0.0025, 0.0025, 0.004, 0.0005)
+        candles[2]["high"] = target * 1.01
+        with patch("backtest._signal", return_value=True):
+            result = backtest_market(candles, cooldown_candles=0)
+        self.assertEqual(result["trades"], 1)
+        self.assertEqual(result["trade_log"][0]["reason"], "take_profit")
+        self.assertGreater(result["trade_log"][0]["net_profit"], 0)
+
+    def test_daily_loss_limit_blocks_new_entries_for_that_day(self):
+        from unittest.mock import patch
+        candles = flat_candles(5)
+        stop = _net_trigger_price(100.0, -0.008, 0.0025, 0.0025, 0.004, 0.0005)
+        candles[1]["low"] = stop * 0.99
+        with patch("backtest._signal", return_value=True):
+            result = backtest_market(candles, cooldown_candles=0,
+                                     max_daily_loss_ratio=0.00001)
+        self.assertEqual(result["trades"], 1)
+        self.assertEqual(result["trade_log"][0]["reason"], "stop_loss")
+
+    def test_consecutive_loss_limit_stops_replay(self):
+        from unittest.mock import patch
+        candles = flat_candles(6)
+        stop = _net_trigger_price(100.0, -0.008, 0.0025, 0.0025, 0.004, 0.0005)
+        candles[1]["low"] = stop * 0.99
+        with patch("backtest._signal", return_value=True):
+            result = backtest_market(candles, cooldown_candles=0,
+                                     max_consecutive_losses=1)
+        self.assertEqual(result["trades"], 1)
+        self.assertEqual(result["trade_log"][0]["reason"], "stop_loss")
+
+    def test_drawdown_metric_discloses_realized_only_basis(self):
+        result = backtest_market(flat_candles())
+        self.assertEqual(
+            result["drawdown_basis"],
+            "realized_balance_only_unrealized_intrabar_drawdown_not_modeled",
+        )
+
 if __name__ == "__main__":
     unittest.main()
