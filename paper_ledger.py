@@ -240,7 +240,10 @@ def commit_event(event, events_path, snapshot_path, initial_balance):
 
 
 def reconcile_ledger(events_path, snapshot_path, initial_balance):
-    """Rebuild the snapshot from the authoritative append-only journal."""
+    """Rebuild the snapshot from the authoritative append-only journal.
+
+    Never trusts a potentially stale snapshot over the fsynced event history.
+    """
     with _exclusive_lock(events_path):
         events = _read_events(events_path)
         state = rebuild_state(initial_balance, events)
