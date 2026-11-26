@@ -149,6 +149,13 @@ def backtest_market(candles, market="unknown", initial_balance=100_000_000,
             )
             adverse_equity = balance + mark_economics["net_profit"]
             max_drawdown = max(max_drawdown, (peak - adverse_equity) / peak)
+            if exit_price is None:
+                close_economics = round_trip_pnl(
+                    trade_size, entry * (1.0 + half_spread),
+                    candle["close"] * (1.0 - half_spread),
+                    buy_fee, sell_fee, slippage_rate, slippage_rate
+                )
+                peak = max(peak, balance + close_economics["net_profit"])
 
             if exit_price is not None:
                 # Half-spread is charged on both sides; slippage is additional.
