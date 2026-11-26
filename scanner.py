@@ -2,6 +2,8 @@
 from __future__ import annotations
 import json
 import argparse
+import math
+import time
 from market_data import fetch_all_stats, fetch_all_orderbooks, fetch_orderbook, fetch_closed_ohlcv, select_candidates
 from opportunity import evaluate_opportunity
 
@@ -9,7 +11,8 @@ from opportunity import evaluate_opportunity
 def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
               buy_fee=0.0025, sell_fee=0.0025,
               buy_slippage=0.0005, sell_slippage=0.0005,
-              take_profit=0.012, min_net_return=0.002):
+              take_profit=0.012, min_net_return=0.002,
+              max_candle_age_seconds=900):
     markets = fetch_all_stats()
     prices = {
         name: {"bid": row["bid"], "ask": row["ask"], "spread": row["spread"]}
@@ -42,6 +45,15 @@ def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
             best_bid = float(book["bids"][0][0])
             best_ask = float(book["asks"][0][0])
             candles = fetch_closed_ohlcv(market, interval_minutes=5)
+            if not candles:
+                raise ValueError("no closed candles available")
+            latest_close_time = float(candles[-1]["time"]) + 5 * 60
+            now_seconds = time.time()
+            candle_age_seconds = now_seconds - latest_close_time
+            if (not math.isfinite(latest_close_time) or not math.isfinite(now_seconds)
+                    or candle_age_seconds < -5
+                    or candle_age_seconds > max_candle_age_seconds):
+                raise ValueError("stale or future candle history")
             closes = [c["close"] for c in candles]
             volumes = [c["volume"] for c in candles]
             result = evaluate_opportunity(
@@ -72,6 +84,7 @@ def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
                 "expected_net_return": result["expected_net_return"],
                 "expected_net_profit": result["expected_net_profit"],
                 "candle_count": len(candles),
+                "candle_age_seconds": max(0.0, candle_age_seconds),
             })
         except Exception as exc:
             errors.append({"market": market, "error": str(exc)[:180]})
