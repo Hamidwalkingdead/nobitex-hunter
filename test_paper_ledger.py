@@ -42,6 +42,20 @@ class PaperLedgerTests(unittest.TestCase):
         self.assertEqual(sell["state"]["event_count"], 2)
         self.assertAlmostEqual(_read_events(self.events)[1]["realized_pnl"], 17.0)
 
+    def test_buy_persists_validated_position_exit_thresholds(self):
+        event = self.event("buy-targets", "BUY", 100, 1, 0.5)
+        event["metadata"] = {"take_net_return": 0.006, "stop_net_return": -0.02}
+        result = commit_event(event, self.events, self.snapshot, self.initial)
+        position = result["state"]["positions"]["btc-rls"]
+        self.assertAlmostEqual(position["take_net_return"], 0.006)
+        self.assertAlmostEqual(position["stop_net_return"], -0.02)
+
+    def test_invalid_position_exit_thresholds_are_rejected(self):
+        event = self.event("buy-bad-target", "BUY", 100, 1, 0.5)
+        event["metadata"] = {"take_net_return": 0, "stop_net_return": -0.02}
+        with self.assertRaisesRegex(ValueError, "exit thresholds"):
+            commit_event(event, self.events, self.snapshot, self.initial)
+
     def test_duplicate_event_id_is_idempotent(self):
         event = self.event("buy-unique", "BUY", 100, 1, 0.5)
         first = commit_event(event, self.events, self.snapshot, self.initial)
