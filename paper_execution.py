@@ -39,5 +39,6 @@ def record_paper_fill(orderbook, action, market, *, event_id, event_time,
         "duplicate_event": committed["duplicate"],
         "state": committed["state"],
         "orders_submitted": 0,
-        "state_or_ledger_written": not committed["duplicate"],
+        "new_event_appended": not committed["duplicate"],
+        "snapshot_refreshed": True,
     }
