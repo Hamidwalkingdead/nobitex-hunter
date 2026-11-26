@@ -44,6 +44,14 @@ class AuditStateTests(unittest.TestCase):
         result = audit_files(self.state, self.trades, Decimal("100"))
         self.assertEqual(result["duplicate_markets"], ["btc-rls"])
 
+    def test_accepts_expected_csv_rounding(self):
+        with open(self.state, "w", encoding="utf-8") as f:
+            json.dump({"balance": 79.65, "profit": -10.35,
+                       "positions": [{"market": "btc-rls", "amount": 30}]}, f)
+        result = audit_files(self.state, self.trades, Decimal("120"))
+        self.assertTrue(result["ledger_matches_state"])
+        self.assertAlmostEqual(float(result["ledger_difference"]), -0.35)
+
 
 if __name__ == "__main__":
     unittest.main()
