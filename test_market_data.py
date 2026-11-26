@@ -54,6 +54,16 @@ class MarketDataTests(unittest.TestCase):
         self.assertEqual([row["close"] for row in rows], [10.5, 11.5])
         self.assertEqual([row["volume"] for row in rows], [100, 200])
 
+    def test_fetch_closed_ohlcv_rejects_boolean_interval(self):
+        from market_data import fetch_closed_ohlcv
+        with self.assertRaises(ValueError):
+            fetch_closed_ohlcv("btc-rls", interval_minutes=True)
+
+    def test_fetch_closed_ohlcv_rejects_non_finite_lookback(self):
+        from market_data import fetch_closed_ohlcv
+        with self.assertRaises(ValueError):
+            fetch_closed_ohlcv("btc-rls", lookback_seconds=float("inf"))
+
     def test_fetch_closed_ohlcv_rejects_mismatched_arrays(self):
         from unittest.mock import patch
         from market_data import fetch_closed_ohlcv
