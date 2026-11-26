@@ -54,6 +54,13 @@ DEFAULT_SIGNAL_PARAMS = {
     "volatility_period": 20,
     "volatility_min": 0.001,
     "volatility_max": 0.02,
+    "strategy_type": "trend",
+    "breakout_lookback": 20,
+    "breakout_buffer": 0.001,
+    "mean_reversion_zscore": 1.5,
+    "mean_reversion_rsi_max": 35.0,
+    "pullback_rsi_min": 40.0,
+    "pullback_rsi_max": 62.0,
 }
 
 
@@ -68,7 +75,7 @@ def normalize_signal_params(params=None):
     result = dict(DEFAULT_SIGNAL_PARAMS)
     result.update(params)
     integer_keys = ("ema_fast", "ema_slow", "rsi_period", "volume_period",
-                    "volume_average_period", "volatility_period")
+                    "volume_average_period", "volatility_period", "breakout_lookback")
     for key in integer_keys:
         value = result[key]
         if not isinstance(value, int) or isinstance(value, bool):
@@ -77,10 +84,14 @@ def normalize_signal_params(params=None):
             or result["rsi_period"] < 2 or result["volume_period"] < 2
             or result["volume_average_period"] < 1
             or result["volume_average_period"] > result["volume_period"]
-            or result["volatility_period"] < 2):
+            or result["volatility_period"] < 2 or result["breakout_lookback"] < 5):
         raise ValueError("invalid signal lookback windows")
+    if result["strategy_type"] not in ("trend", "breakout", "mean_reversion", "pullback"):
+        raise ValueError("unsupported strategy_type")
     float_keys = ("rsi_min", "rsi_max", "momentum3_min", "momentum6_min",
-                  "volume_ratio_min", "volatility_min", "volatility_max")
+                  "volume_ratio_min", "volatility_min", "volatility_max",
+                  "breakout_buffer", "mean_reversion_zscore",
+                  "mean_reversion_rsi_max", "pullback_rsi_min", "pullback_rsi_max")
     for key in float_keys:
         value = result[key]
         if isinstance(value, bool):
@@ -93,10 +104,14 @@ def normalize_signal_params(params=None):
             raise ValueError(key + " must be finite")
     if not (0 <= result["rsi_min"] < result["rsi_max"] <= 100):
         raise ValueError("invalid RSI bounds")
-    if result["volume_ratio_min"] < 0:
-        raise ValueError("volume_ratio_min must be non-negative")
+    if result["volume_ratio_min"] < 0 or result["breakout_buffer"] < 0:
+        raise ValueError("volume ratio and breakout buffer must be non-negative")
     if not (0 <= result["volatility_min"] < result["volatility_max"] < 1):
         raise ValueError("invalid volatility bounds")
+    if not (0 < result["mean_reversion_zscore"] <= 5
+            and 0 <= result["mean_reversion_rsi_max"] <= 100
+            and 0 <= result["pullback_rsi_min"] < result["pullback_rsi_max"] <= 100):
+        raise ValueError("invalid strategy-specific signal bounds")
     return result
 
 
@@ -128,13 +143,45 @@ def _signal(closes, volumes, params=None):
     returns = [closes[i] / closes[i - 1] - 1.0 for i in range(len(closes) - period, len(closes))]
     mean_return = sum(returns) / len(returns)
     volatility = math.sqrt(sum((x - mean_return) ** 2 for x in returns) / len(returns))
-    return (
-        fast > slow and closes[-1] > fast
-        and params["rsi_min"] <= strength <= params["rsi_max"]
-        and momentum3 >= params["momentum3_min"]
-        and momentum6 >= params["momentum6_min"]
-        and volume_ratio >= params["volume_ratio_min"]
+    trend_filter = fast > slow
+    common_filters = (
+        volume_ratio >= params["volume_ratio_min"]
         and params["volatility_min"] <= volatility <= params["volatility_max"]
+    )
+    if params["strategy_type"] == "trend":
+        return (
+            trend_filter and closes[-1] > fast
+            and params["rsi_min"] <= strength <= params["rsi_max"]
+            and momentum3 >= params["momentum3_min"]
+            and momentum6 >= params["momentum6_min"]
+            and common_filters
+        )
+    if params["strategy_type"] == "breakout":
+        lookback_high = max(closes[-params["breakout_lookback"] - 1:-1])
+        return (
+            trend_filter
+            and closes[-1] > lookback_high * (1.0 + params["breakout_buffer"])
+            and params["rsi_min"] <= strength <= params["rsi_max"]
+            and momentum3 >= params["momentum3_min"]
+            and momentum6 >= params["momentum6_min"]
+            and common_filters
+        )
+    if params["strategy_type"] == "mean_reversion":
+        band_window = closes[-params["volatility_period"]:]
+        band_mean = sum(band_window) / len(band_window)
+        band_std = math.sqrt(sum((x - band_mean) ** 2 for x in band_window) / len(band_window))
+        lower_band = band_mean - params["mean_reversion_zscore"] * band_std
+        return (
+            trend_filter and closes[-1] < lower_band
+            and strength <= params["mean_reversion_rsi_max"]
+            and common_filters
+        )
+    previous_fast = ema(closes[:-1], params["ema_fast"])
+    return (
+        trend_filter and closes[-2] < previous_fast and closes[-1] > fast
+        and params["pullback_rsi_min"] <= strength <= params["pullback_rsi_max"]
+        and momentum6 >= params["momentum6_min"]
+        and common_filters
     )
 
 
