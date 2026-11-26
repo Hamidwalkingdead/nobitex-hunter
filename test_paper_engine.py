@@ -57,6 +57,12 @@ class PaperEngineTests(unittest.TestCase):
         self.assertEqual(result["open_position_count"], 1)
         self.assertEqual(result["ledger_event_count"], 1)
         self.assertEqual(len(result["entry_fills"]), 1)
+        self.assertGreater(result["entry_fills"][0]["actual_expected_net_return"], 0.002)
+        position = __import__("paper_ledger").rebuild_state(
+            2000, read_paper_events(self.events)
+        )["positions"]["btc-rls"]
+        self.assertAlmostEqual(position["take_net_return"],
+                               result["entry_fills"][0]["actual_expected_net_return"])
         self.assertAlmostEqual(result["cash_balance"], 997.5)
         self.assertEqual(len(read_paper_events(self.events)), 1)
 
