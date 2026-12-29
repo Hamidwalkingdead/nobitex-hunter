@@ -65,6 +65,12 @@ class AIDeskTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             size_agent(dict(GOOD, ask=float("nan")), 1000)
 
+    def test_invalid_sizing_blocks_even_when_risk_gate_is_open(self):
+        result = evaluate_candidate(dict(GOOD, ask=float("nan")),
+                                    STATE, [], 10_000_000)
+        self.assertEqual(result["decision"], "NO_TRADE")
+        self.assertEqual(result["agents"][6]["reason"], "sizing_failed")
+
     def test_fills_agent_never_submits(self):
         sizing = size_agent(GOOD, 1000)
         blocked = fills_agent("btc-rls", sizing, {"allowed": False})
