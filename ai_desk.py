@@ -143,6 +143,10 @@ def risk_agent(state: dict, trades: list, market: str,
 
 
 def fills_agent(market: str, sizing: dict, risk: dict) -> dict:
+    if sizing.get("status") != "pass":
+        return {"agent": "FILLS", "status": "blocked",
+                "order_type": None, "paper_order": None,
+                "reason": "sizing_failed"}
     if risk.get("allowed") is not True:
         return {"agent": "FILLS", "status": "blocked",
                 "order_type": None, "paper_order": None,
