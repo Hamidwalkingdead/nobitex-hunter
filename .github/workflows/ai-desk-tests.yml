@@ -1,0 +1,26 @@
+name: AI desk tests
+
+on:
+  pull_request:
+    branches:
+      - audit/v2-engine
+  push:
+    branches:
+      - feature/ai-desk-paper-v1
+
+permissions:
+  contents: read
+
+jobs:
+  ai-desk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Test eight-role paper desk
+        run: python -m unittest -v test_ai_desk
