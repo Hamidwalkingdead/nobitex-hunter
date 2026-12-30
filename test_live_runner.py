@@ -28,6 +28,27 @@ class LiveRunnerSafetyTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             api.place_market_order("buy", "btc-rls", 0, 100)
 
+    def test_partial_market_fill_cancels_remainder_and_recovers_average_price(self):
+        api = NobitexAPI("a" * 32)
+        responses = [
+            {"status": "ok", "order": {"id": 77}},
+            {"status": "ok", "order": {
+                "status": "Active", "matchedAmount": "0.5",
+                "unmatchedAmount": "0.5", "averagePrice": "0", "totalPrice": "50"
+            }},
+            {"status": "ok"},
+            {"status": "ok", "order": {
+                "status": "Canceled", "matchedAmount": "0.5",
+                "unmatchedAmount": "0", "averagePrice": "0", "totalPrice": "50"
+            }},
+        ]
+        with patch.object(api, "request", side_effect=responses) as request:
+            result = api.place_market_order("buy", "btc-rls", 1.0, 100)
+        self.assertEqual(result["matched_amount"], 0.5)
+        self.assertEqual(result["average_price"], 100)
+        self.assertEqual(result["status"], "Canceled")
+        self.assertEqual(request.call_count, 4)
+
 
 if __name__ == "__main__":
     unittest.main()
