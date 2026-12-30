@@ -58,11 +58,16 @@ class NobitexAPI:
         return result
 
     def balance(self, currency):
-        result = self.request("/users/wallets/balance", {"currency": currency})
-        value = float(result["balance"])
-        if value < 0:
-            raise RuntimeError("negative wallet balance returned")
-        return value
+        # Use wallet summary so blocked funds are never treated as spendable.
+        result = self.request("/v2/wallets", params={"currencies": currency.lower()})
+        wallets = result.get("wallets", {})
+        wallet = wallets.get(currency.upper(), {})
+        total = float(wallet.get("balance", 0) or 0)
+        blocked = float(wallet.get("blocked", 0) or 0)
+        available = total - blocked
+        if available < 0:
+            raise RuntimeError("wallet available balance is negative")
+        return available
 
     def place_market_order(self, side, market, quantity, reference_price):
         if side not in ("buy", "sell") or quantity <= 0 or reference_price <= 0:
