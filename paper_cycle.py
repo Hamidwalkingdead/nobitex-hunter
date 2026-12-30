@@ -30,7 +30,8 @@ def load_state_and_trades(state_path, trades_path):
 
 
 def run_cycle(state_path, trades_path, trade_size=10_000_000, top_n=15,
-              max_spread=0.004, min_net_return=0.002):
+              max_spread=0.004, min_net_return=0.002,
+              initial_balance=100_000_000):
     if trade_size <= 0 or top_n < 1:
         raise ValueError("trade_size and top_n must be positive")
 
@@ -81,6 +82,7 @@ def run_cycle(state_path, trades_path, trade_size=10_000_000, top_n=15,
         try:
             risk = evaluate_entry_risk(
                 state, trades, candidate["market"], trade_size,
+                initial_balance=initial_balance,
                 now=datetime.now().astimezone(),
             )
             risk_allowed = bool(risk["allowed"])
