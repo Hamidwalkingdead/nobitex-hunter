@@ -82,6 +82,14 @@ class NobitexAPI:
         if not isinstance(order, dict) or not order.get("id"):
             raise RuntimeError("order accepted without a verifiable order id; stop for reconciliation")
         status = self.request("/market/orders/status", {"id": int(order["id"])})["order"]
+        # Cancel any unfilled remainder so a stale market order cannot execute later.
+        if status.get("status") in ("Active", "New") and float(status.get("unmatchedAmount", 0) or 0) > 0:
+            self.request("/market/orders/update-status", {
+                "order": int(order["id"]), "status": "canceled"
+            })
+            status = self.request("/market/orders/status", {"id": int(order["id"])})["order"]
+        if status.get("status") in ("Active", "New"):
+            raise RuntimeError("order remainder could not be confirmed canceled; stop for reconciliation")
         matched = float(status.get("matchedAmount", 0) or 0)
         avg = float(status.get("averagePrice", 0) or 0)
         if matched < 0 or matched > quantity * 1.0000001:
@@ -206,6 +214,15 @@ def run_once(state_path, trades_path, trade_size, top_n, live):
     state = load_json(state_path, {"balance": 100_000_000, "positions": [], "profit": 0})
     if not isinstance(state.get("positions"), list):
         raise ValueError("state.positions must be a list")
+    Path(trades_path).parent.mkdir(parents=True, exist_ok=True)
+    if not Path(trades_path).exists():
+        with open(trades_path, "w", newline="", encoding="utf-8") as handle:
+            csv.writer(handle).writerow(["time", "market", "action", "price", "amount", "net_profit", "reason", "order_id"])
+    api = NobitexAPI(os.getenv("NOBITEX_TOKEN", "")) if live else None
+    if live:
+        # Risk calculations use the actual free RLS balance, never a paper default.
+        state["balance"] = api.balance("rls")
+    atomic_json(state_path, state)
     cycle = run_cycle(state_path, trades_path, trade_size=trade_size, top_n=top_n)
     report = {
         "mode": "LIVE" if live else "OBSERVE_ONLY",
@@ -215,7 +232,6 @@ def run_once(state_path, trades_path, trade_size, top_n, live):
     }
     if not live:
         return report
-    api = NobitexAPI(os.getenv("NOBITEX_TOKEN", ""))
     # Exits first. Any API error aborts the cycle; it never falls through to entries.
     exit_markets = set(cycle.get("pending_exit_markets", []))
     for position in list(state["positions"]):
