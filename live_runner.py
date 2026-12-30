@@ -232,11 +232,18 @@ def run_once(state_path, trades_path, trade_size, top_n, live):
     }
     if not live:
         return report
-    # Exits first. Any API error aborts the cycle; it never falls through to entries.
+    if state.get("execution_lock"):
+        report["entry_blocked"] = "previous_order_outcome_requires_reconciliation"
+        report["execution_lock"] = state["execution_lock"]
+        return report
+    # Exits first. Persist a lock before submitting so a timeout cannot cause duplicate orders.
     exit_markets = set(cycle.get("pending_exit_markets", []))
     for position in list(state["positions"]):
         if position.get("market") in exit_markets:
+            state["execution_lock"] = {"market": position["market"], "side": "sell", "since": time.time()}
+            atomic_json(state_path, state)
             report["actions"].append(execute_exit(api, state, trades_path, position))
+            state.pop("execution_lock", None)
             atomic_json(state_path, state)
     if cycle.get("fatal_gate_error") or cycle.get("monitor_quote_errors"):
         report["entry_blocked"] = "risk_monitor_or_quote_error"
@@ -248,8 +255,11 @@ def run_once(state_path, trades_path, trade_size, top_n, live):
             break
         if any(p.get("market") == proposal["market"] for p in state["positions"]):
             continue
+        state["execution_lock"] = {"market": proposal["market"], "side": "buy", "since": time.time()}
+        atomic_json(state_path, state)
         action = execute_entry(api, state, trades_path, proposal, trade_size)
         report["actions"].append(action)
+        state.pop("execution_lock", None)
         atomic_json(state_path, state)
         if action["action"] in ("BUY_PENDING",):
             report["entry_blocked"] = "order_fill_not_confirmed"
