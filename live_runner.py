@@ -225,10 +225,18 @@ def run_once(state_path, trades_path, trade_size, top_n, live):
             csv.writer(handle).writerow(["time", "market", "action", "price", "amount", "net_profit", "reason", "order_id"])
     api = NobitexAPI(os.getenv("NOBITEX_TOKEN", "")) if live else None
     if live:
-        # Risk calculations use the actual free RLS balance, never a paper default.
+        # Risk calculations use actual free balance plus the bot's cost-basis positions.
         state["balance"] = api.balance("rls")
+    portfolio_equity = float(state["balance"]) + sum(
+        float(position.get("amount", 0)) for position in state["positions"]
+    )
+    if portfolio_equity <= 0:
+        raise RuntimeError("no positive RLS portfolio equity; entries are disabled")
     atomic_json(state_path, state)
-    cycle = run_cycle(state_path, trades_path, trade_size=trade_size, top_n=top_n)
+    cycle = run_cycle(
+        state_path, trades_path, trade_size=trade_size, top_n=top_n,
+        initial_balance=portfolio_equity,
+    )
     report = {
         "mode": "LIVE" if live else "OBSERVE_ONLY",
         "time": datetime.now(timezone.utc).isoformat(),
