@@ -41,7 +41,7 @@ class BacktestTests(unittest.TestCase):
 
     def test_public_backtest_uses_closed_candle_adapter(self):
         from unittest.mock import patch
-        with patch("market_data.fetch_closed_ohlcv", return_value=flat_candles()) as fetch:
+        with patch("market_data.fetch_closed_ohlcv", return_value=flat_candles(600)) as fetch:
             result = run_public_market_backtest("btc-rls", days=7, interval_minutes=15)
         fetch.assert_called_once()
         self.assertEqual(result["history_request"]["days"], 7)
