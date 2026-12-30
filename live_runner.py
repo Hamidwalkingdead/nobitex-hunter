@@ -19,6 +19,7 @@ from pathlib import Path
 
 from market_data import fetch_orderbook
 from paper_cycle import run_cycle
+from team_orchestrator import build_team_report
 
 BASE = "https://apiv2.nobitex.ir"
 INTERVAL = 300
@@ -246,6 +247,7 @@ def run_once(state_path, trades_path, trade_size, top_n, live):
         "mode": "LIVE" if live else "OBSERVE_ONLY",
         "time": datetime.now(timezone.utc).isoformat(),
         "cycle": cycle,
+        "team": build_team_report(cycle),
         "actions": [],
     }
     if not live:
