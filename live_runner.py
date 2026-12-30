@@ -97,6 +97,10 @@ class NobitexAPI:
             raise RuntimeError("order remainder could not be confirmed canceled; stop for reconciliation")
         matched = float(status.get("matchedAmount", 0) or 0)
         avg = float(status.get("averagePrice", 0) or 0)
+        if matched > 0 and avg <= 0:
+            executed_value = float(status.get("totalPrice", 0) or 0)
+            if executed_value > 0:
+                avg = executed_value / matched
         if matched < 0 or matched > quantity * 1.0000001:
             raise RuntimeError("exchange returned invalid matched quantity")
         return {
@@ -205,7 +209,8 @@ def execute_entry(api, state, trades_path, proposal, trade_size):
         "opened": time.time(), "exchange_order_id": order["id"],
         "quantity": filled,
     })
-    state["balance"] = max(0.0, float(state.get("balance", 0)) - actual_cost)
+    fee_rate = float(os.getenv("NOBITEX_FEE_RATE", "0.0025"))
+    state["balance"] = max(0.0, float(state.get("balance", 0)) - actual_cost * (1 + fee_rate))
     append_trade(trades_path, {
         "time": datetime.now(timezone.utc).isoformat(),
         "market": market, "action": "BUY", "price": avg,
