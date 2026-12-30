@@ -35,4 +35,5 @@ fi
 export NOBITEX_LIVE_TRADING=YES
 export NOBITEX_TRADE_SIZE_RLS="${NOBITEX_TRADE_SIZE_RLS:-10000000}"
 export NOBITEX_MAX_OPEN="${NOBITEX_MAX_OPEN:-5}"
+if command -v termux-wake-lock >/dev/null 2>&1; then termux-wake-lock; fi
 exec python "$ROOT/live_runner.py"
