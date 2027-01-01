@@ -19,12 +19,15 @@ function routesFromEnv() {
   const data = JSON.parse(required("ROUTES_JSON"));
   if (!Array.isArray(data) || data.length === 0) throw new Error("ROUTES_JSON must be a non-empty array");
   return data.map((r, i) => {
-    for (const k of ["asset", "intermediate", "routerA", "routerB", "amount"]) {
+    for (const k of ["asset", "intermediate", "routerA", "routerB"]) {
       if (r[k] === undefined) throw new Error("Route " + i + " missing " + k);
     }
+    if (r.amount === undefined && !Array.isArray(r.amounts)) throw new Error("Route " + i + " needs amount or amounts");
+    const amounts = (r.amounts ?? [r.amount]).map(BigInt);
+    if (amounts.length === 0 || amounts.some(amount => amount <= 0n)) throw new Error("Route " + i + " has invalid amounts");
     return {
       asset: getAddress(r.asset), intermediate: getAddress(r.intermediate),
-      routerA: getAddress(r.routerA), routerB: getAddress(r.routerB), amount: BigInt(r.amount)
+      routerA: getAddress(r.routerA), routerB: getAddress(r.routerB), amounts
     };
   });
 }
@@ -118,13 +121,17 @@ async function main() {
   if (process.env.LIVE_EXECUTION === "true" && !executor) throw new Error("EXECUTOR_ADDRESS required for live execution");
   console.log(JSON.stringify({ event: "started", chainId: expectedChain.toString(), routeCount: routes.length, liveExecution: process.env.LIVE_EXECUTION === "true" }));
   for (;;) {
-    for (const route of routes) {
-      try {
-        let q = await quoteRoute(provider, pool, route, weth, minNet);
-        if (q.status === "quoted") q = await maybeExecute(provider, executor, route, q, slip, minNet, deadlineSeconds);
-        console.log(JSON.stringify({ time: new Date().toISOString(), ...q }));
-      } catch (e) {
-        console.error(JSON.stringify({ time: new Date().toISOString(), asset: route.asset, intermediate: route.intermediate, error: String(e.message ?? e) }));
+    for (const baseRoute of routes) {
+      for (const amount of baseRoute.amounts) {
+        const route = { ...baseRoute, amount };
+        try {
+          let q = await quoteRoute(provider, pool, route, weth, minNet);
+          if (q.status === "quoted") q = await maybeExecute(provider, executor, route, q, slip, minNet, deadlineSeconds);
+          console.log(JSON.stringify({ time: new Date().toISOString(), ...q }));
+          if (q.execution === "transaction-mined") return;
+        } catch (e) {
+          console.error(JSON.stringify({ time: new Date().toISOString(), asset: route.asset, intermediate: route.intermediate, amount: amount.toString(), error: String(e.message ?? e) }));
+        }
       }
     }
     if (process.env.SCAN_ONCE === "true") return;
