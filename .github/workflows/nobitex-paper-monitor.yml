@@ -31,7 +31,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Validate deterministic paper-engine tests
-        run: python -m unittest -v test_paper_engine test_paper_execution test_paper_ledger test_ai_desk test_volatility_strategy test_scanner
+        run: python -m unittest discover -v
       - name: Run six-hourly paper monitoring session
         run: |
           python continuous_paper.py \
