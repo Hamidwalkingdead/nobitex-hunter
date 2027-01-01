@@ -102,7 +102,7 @@ def social_agent(social_context=None) -> dict:
 def size_agent(candidate: dict, trade_size: float,
                stop_fraction: float = 0.02,
                target_fraction: float = 0.012,
-               max_loss_fraction: float = 0.005) -> dict:
+               max_loss_fraction: float = 0.02) -> dict:
     trade_size = _finite(trade_size, "trade size")
     ask = _finite(candidate.get("ask"), "ask")
     stop_fraction = _finite(stop_fraction, "stop fraction")
@@ -118,6 +118,9 @@ def size_agent(candidate: dict, trade_size: float,
     stop_price = ask * (1.0 - stop_fraction)
     target_price = ask * (1.0 + target_fraction)
     modeled_stop_loss = trade_size * stop_fraction
+    max_allowed_loss = trade_size * max_loss_fraction
+    if modeled_stop_loss > max_allowed_loss + max(1e-9, trade_size * 1e-12):
+        raise ValueError("modeled stop loss exceeds the configured risk budget")
     return {
         "agent": "SIZE",
         "status": "pass",
@@ -127,7 +130,7 @@ def size_agent(candidate: dict, trade_size: float,
         "reference_stop": stop_price,
         "reference_target": target_price,
         "modeled_price_loss": modeled_stop_loss,
-        "max_allowed_loss": trade_size * max_loss_fraction,
+        "max_allowed_loss": max_allowed_loss,
         "risk_budget_fraction": max_loss_fraction,
         "note": "reference levels only; fees/slippage and actual fills may differ",
     }
