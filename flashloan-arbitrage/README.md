@@ -1,39 +1,59 @@
 # FlashLoan Arbitrage — Aave V3
 
-An owner-operated Solidity executor for a **single atomic two-DEX route**:
-borrow token A from Aave V3 → swap A to B on router A → swap B back to A on router B → repay principal + Aave premium → send surplus to owner.
+An experimental Aave V3 flash-loan arbitrage system with:
+- a Solidity executor for one atomic token A → token B → token A route across two V2-compatible DEX routers;
+- a Node.js scanner that quotes both legs, reads Aave's current flash-loan premium, checks pool token liquidity and calculates gross profit;
+- an opt-in execution path that checks the owner wallet, estimates gas, applies a conservative gas buffer and checks native gas balance;
+- Foundry contract tests and Node.js arithmetic/slippage tests.
 
-## Important limitations
+**This is not a proven profitable strategy. It is unaudited. No contract has been deployed and no live transaction has been sent.** Scan-only mode is the default.
 
-- This is an execution-contract starter, not a profitable trading bot and not audited.
-- It does not discover opportunities or submit transactions automatically.
-- A route can revert; gas is still spent when a submitted transaction reverts.
-- Aave liquidity, supported assets, router compatibility, token behavior, pool fees, price impact and chain-specific addresses must be verified before use.
-- Use a testnet/fork first. Never use a wallet holding personal funds for initial testing.
-- Do not paste a seed phrase or private key into chat, GitHub, or source code.
+## Build and test
 
-## Build
-
-Install Foundry, then from this directory:
+Install Foundry and Node.js 22+, then:
 
 ```bash
 forge install OpenZeppelin/openzeppelin-contracts@v4.9.6 --no-commit
 forge install aave/aave-v3-core --no-commit
 forge build
+forge test -vv
+cd bot
+npm install
+npm test
 ```
 
-The dependency remappings are configured in `foundry.toml`.
+## Arbitrum One scan
 
-## Execution flow
+Copy `bot/arbitrum-one.env.example` to `bot/.env`. Keep `LIVE_EXECUTION=false`. Then:
 
-Call `startArbitrage` from the owner address. Supply the borrowed asset, intermediate asset, loan amount, minimum acceptable profit (in borrowed-token base units), minimum output for each swap, and a deadline. The contract accepts the Aave callback only from its configured pool and only when initiated by itself.
+```bash
+cd bot
+npm install
+npm run scan
+```
 
-## Before any live deployment
+The scanner prints a JSON line for each route every 15 seconds. Possible statuses include insufficient Aave liquidity, manual gas valuation required, below minimum, or quoted. A quoted route is only a candidate based on current router quotes; it is not proof that a transaction will remain profitable after state changes.
 
-1. Select one EVM chain and verify its official Aave V3 Pool and two trusted router addresses.
-2. Verify both routers use the expected Uniswap-V2-compatible interface.
-3. Simulate on a fork with real pool state.
-4. Include Aave premium, both DEX fees, slippage, gas, and failed-transaction cost in profitability checks.
-5. Obtain an independent security review. This code has not been audited.
+## Local deployment (advanced; not performed automatically)
 
-No deployment or live trading is performed by this repository commit.
+From this directory, set these environment variables in your own terminal only:
+- `RPC_URL`, `PRIVATE_KEY`, `AAVE_POOL`, `ROUTER_A`, `ROUTER_B`, `OWNER_ADDRESS`.
+
+Then run:
+
+```bash
+bash ./deploy.sh
+```
+
+Never paste a seed phrase or private key into ChatGPT, GitHub, a source file, or a shared screenshot. Deployment requires native chain currency for gas. Verify all addresses from official protocol documentation and simulate on a fork before deployment.
+
+After deployment, set `EXECUTOR_ADDRESS` in `bot/.env`. Do not enable live mode until the contract has passed tests, its deployment has been verified on-chain, and its route has been simulated on a fork. Live mode requires `LIVE_EXECUTION=true` and a local `PRIVATE_KEY`; it is deliberately not enabled by the example config.
+
+## Safety and limitations
+
+- Flash loans are atomic: if repayment or the minimum-profit check fails, the whole transaction reverts, but the sender still pays gas.
+- Router quotes can become stale before mining. Slippage limits reduce but do not remove this risk.
+- The scanner's gas buffer is conservative, not a guarantee; Arbitrum L1 data fees and fee changes can still differ.
+- Gas valuation is only automatic for WETH-denominated loans because gas is paid in native ETH.
+- This is an EVM DeFi project, not a Nobitex CEX bot.
+- No profit is guaranteed. Never start with money you cannot afford to lose; obtain an independent security review before using real funds.
