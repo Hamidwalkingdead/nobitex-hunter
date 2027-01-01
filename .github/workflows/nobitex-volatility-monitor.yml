@@ -20,7 +20,7 @@ concurrency:
 jobs:
   paper-session:
     runs-on: ubuntu-latest
-    timeout-minutes: 350
+    timeout-minutes: 359
     steps:
       - name: Check out volatility-hunter branch
         uses: actions/checkout@v4
@@ -43,7 +43,7 @@ jobs:
         id: paper
         run: |
           python continuous_paper.py \
-            --duration-seconds 20700 \
+            --duration-seconds 21000 \
             --interval-seconds 60 \
             --initial-balance-rls 500000000 \
             --trade-size-rls 100000000 \
