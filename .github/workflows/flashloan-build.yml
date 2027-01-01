@@ -21,6 +21,10 @@ jobs:
         with:
           submodules: recursive
       - uses: foundry-rs/foundry-toolchain@v1
+      - name: Install Solidity dependencies
+        run: |
+          forge install OpenZeppelin/openzeppelin-contracts@v4.9.6 --no-commit
+          forge install aave/aave-v3-core --no-commit
       - name: Compile contracts
         run: forge build
   scanner:
