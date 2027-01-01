@@ -31,7 +31,9 @@ class VolatilityBacktestTests(unittest.TestCase):
             "close": 104.0, "volume": 1000.0,
         })
         with patch("volatility_backtest.evaluate_volatility_breakout",
-                   return_value={"eligible": True, "score": 95}):
+                   side_effect=lambda history: {
+                       "eligible": len(history) == 31, "score": 95
+                   }):
             report = backtest_volatility_market(candles, cooldown_candles=0)
         self.assertGreaterEqual(report["trades"], 1)
         self.assertEqual(report["trade_log"][0]["entry_time"], candles[31]["time"])
