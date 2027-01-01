@@ -113,6 +113,7 @@ async function main() {
         console.error(JSON.stringify({ time: new Date().toISOString(), asset: route.asset, intermediate: route.intermediate, error: String(e.message ?? e) }));
       }
     }
+    if (process.env.SCAN_ONCE === "true") return;
     await new Promise(resolve => setTimeout(resolve, interval));
   }
 }
