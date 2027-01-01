@@ -12,6 +12,8 @@ on:
       - "execution_model.py"
       - "market_data.py"
       - "scanner.py"
+      - "volatility_strategy.py"
+      - "test_volatility_strategy.py"
       - ".github/workflows/continuous-paper.yml"
   workflow_dispatch:
 
@@ -34,7 +36,7 @@ jobs:
         with:
           python-version: "3.11"
       - name: Validate deterministic paper-engine tests
-        run: python -m unittest -v test_paper_engine test_paper_execution test_paper_ledger test_ai_desk
+        run: python -m unittest -v test_paper_engine test_paper_execution test_paper_ledger test_ai_desk test_volatility_strategy test_scanner
       - name: Run bounded continuous paper session
         run: |
           python continuous_paper.py \
