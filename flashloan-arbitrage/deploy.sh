@@ -6,6 +6,20 @@ AAVE_POOL="${AAVE_POOL:-0x794a61358D6845594F94dc1DB02A252b5b4814aD}"
 ROUTER_A="${ROUTER_A:-0x1b02dA8Cb0d097eB8D57A175b88c7D8b47997506}"
 ROUTER_B="${ROUTER_B:-0xc873fEcbd354f5A56E00E710B90EF4201db2448d}"
 
+for command_name in forge cast; do
+  if ! command -v "$command_name" >/dev/null 2>&1; then
+    echo "Missing $command_name. Install Foundry before deploying." >&2
+    exit 1
+  fi
+done
+
+if [[ ! -d lib/openzeppelin-contracts ]]; then
+  forge install OpenZeppelin/openzeppelin-contracts@v4.9.6 --no-commit
+fi
+if [[ ! -d lib/aave-v3-core ]]; then
+  forge install aave/aave-v3-core --no-commit
+fi
+
 if [[ -z "${PRIVATE_KEY:-}" ]]; then
   read -r -s -p "Private key for a dedicated Arbitrum wallet (do not share it): " PRIVATE_KEY
   echo
