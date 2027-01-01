@@ -72,7 +72,7 @@ contract FlashLoanArbitrageTest {
     }
 
     function testProfitableLoanRepaysAndPaysSurplus() public {
-        executor.startArbitrage(address(asset), address(intermediate), 1000, 50, 1000, 1100, block.timestamp + 100);
+        executor.startArbitrage(address(asset), address(intermediate), 1000, 50, 1000, 1100, block.timestamp + 100, false);
         require(asset.balanceOf(address(this)) == 99, "wrong profit");
         require(asset.balanceOf(address(pool)) == 1001, "loan not repaid");
         require(asset.balanceOf(address(executor)) == 0, "dust left");
@@ -83,7 +83,7 @@ contract FlashLoanArbitrageTest {
         executor = new FlashLoanArbitrage(address(pool), address(routerA), address(routerB), address(this));
         (bool ok,) = address(executor).call(abi.encodeCall(
             executor.startArbitrage,
-            (address(asset), address(intermediate), 1000, 1, 1000, 1000, block.timestamp + 100)
+            (address(asset), address(intermediate), 1000, 1, 1000, 1000, block.timestamp + 100, false)
         ));
         require(!ok, "unprofitable route must revert");
         require(asset.balanceOf(address(this)) == 0, "profit must not be paid");
