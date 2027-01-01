@@ -1,0 +1,1 @@
+{"name":"flashloan-arbitrage-scanner","version":"0.1.0","private":true,"type":"module","scripts":{"scan":"node src/scanner.js","test":"node --test"},"dependencies":{"dotenv":"^16.4.7","ethers":"^6.13.5"}}
