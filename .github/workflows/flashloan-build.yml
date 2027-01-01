@@ -27,6 +27,8 @@ jobs:
           forge install aave/aave-v3-core --no-commit
       - name: Compile contracts
         run: forge build
+      - name: Run Solidity tests
+        run: forge test -vv
   scanner:
     runs-on: ubuntu-latest
     defaults:
