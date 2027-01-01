@@ -1,16 +1,42 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${RPC_URL:?Set RPC_URL}"
-: "${PRIVATE_KEY:?Set PRIVATE_KEY locally; never commit or share it}"
-: "${AAVE_POOL:?Set AAVE_POOL}"
-: "${ROUTER_A:?Set ROUTER_A}"
-: "${ROUTER_B:?Set ROUTER_B}"
-: "${OWNER_ADDRESS:?Set OWNER_ADDRESS}"
+RPC_URL="${RPC_URL:-https://arb1.arbitrum.io/rpc}"
+AAVE_POOL="${AAVE_POOL:-0x794a61358D6845594F94dc1DB02A252b5b4814aD}"
+ROUTER_A="${ROUTER_A:-0x1b02dA8Cb0d097eB8D57A175b88c7D8b47997506}"
+ROUTER_B="${ROUTER_B:-0xc873fEcbd354f5A56E00E710B90EF4201db2448d}"
 
-if [[ "$AAVE_POOL" == "$ROUTER_A" || "$AAVE_POOL" == "$ROUTER_B" || "$ROUTER_A" == "$ROUTER_B" ]]; then
+if [[ -z "${PRIVATE_KEY:-}" ]]; then
+  read -r -s -p "Private key for a dedicated Arbitrum wallet (do not share it): " PRIVATE_KEY
+  echo
+fi
+if [[ -z "$PRIVATE_KEY" ]]; then
+  echo "A private key is required." >&2
+  exit 1
+fi
+
+OWNER_ADDRESS="${OWNER_ADDRESS:-$(cast wallet address --private-key "$PRIVATE_KEY")}"
+
+if [[ "$ROUTER_A" == "$ROUTER_B" || "$AAVE_POOL" == "$ROUTER_A" || "$AAVE_POOL" == "$ROUTER_B" ]]; then
   echo "Pool and router addresses must be distinct" >&2
   exit 1
+fi
+
+CHAIN_ID="$(cast chain-id --rpc-url "$RPC_URL")"
+if [[ "$CHAIN_ID" != "42161" ]]; then
+  echo "Wrong network: expected Arbitrum One (42161), got $CHAIN_ID" >&2
+  exit 1
+fi
+
+echo "Network: Arbitrum One ($CHAIN_ID)"
+echo "Executor owner: $OWNER_ADDRESS"
+echo "Aave pool: $AAVE_POOL"
+echo "Router A: $ROUTER_A"
+echo "Router B: $ROUTER_B"
+read -r -p "Type DEPLOY to deploy the unaudited contract: " CONFIRM
+if [[ "$CONFIRM" != "DEPLOY" ]]; then
+  echo "Deployment cancelled."
+  exit 0
 fi
 
 forge build
