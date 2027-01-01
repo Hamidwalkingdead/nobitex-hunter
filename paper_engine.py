@@ -263,6 +263,13 @@ def _run_paper_engine_cycle(
                     "stop_net_return": stop_net_return,
                 },
             )
+            if recorded["duplicate_event"]:
+                entry_rejections.append({
+                    "market": market,
+                    "reasons": ["duplicate_signal_event"],
+                    "error": "this market signal candle was already recorded",
+                })
+                continue
             state = recorded["state"]
             entry_fills.append({
                 "market": market, "score": candidate["score"],
