@@ -25,6 +25,8 @@ jobs:
         run: |
           forge install OpenZeppelin/openzeppelin-contracts@v4.9.6 --no-commit
           forge install aave/aave-v3-core --no-commit
+      - name: Validate deployment helper syntax
+        run: bash -n deploy.sh
       - name: Compile contracts
         run: forge build
       - name: Run Solidity tests
