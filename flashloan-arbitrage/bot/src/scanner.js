@@ -55,7 +55,8 @@ async function maybeExecute(provider, executor, route, quote, slippageBps, minNe
     throw new Error("Wallet is not the executor owner");
   }
   const fee = await provider.getFeeData();
-  if (fee.gasPrice === null) throw new Error("Gas price unavailable; refusing execution");
+  const effectiveGasPrice = fee.gasPrice ?? fee.maxFeePerGas;
+  if (effectiveGasPrice === null) throw new Error("Gas price unavailable; refusing execution");
   const minMid = applySlippage(BigInt(quote.intermediateOut), slippageBps);
   const minOut = applySlippage(BigInt(quote.assetOut), slippageBps);
   const deadline = Math.floor(Date.now() / 1000) + deadlineSeconds;
@@ -63,7 +64,7 @@ async function maybeExecute(provider, executor, route, quote, slippageBps, minNe
     route.asset, route.intermediate, route.amount, 1n, minMid, minOut, deadline
   );
   const gasEstimate = await provider.estimateGas({ ...call, from: signerAddress });
-  const gasCost = gasEstimate * fee.gasPrice;
+  const gasCost = gasEstimate * effectiveGasPrice;
   const minProfit = gasCost + minNetProfit;
   if (BigInt(quote.grossProfit) < minProfit) {
     return { ...quote, gasEstimate: gasEstimate.toString(), gasCost: gasCost.toString(), execution: "skipped-net-profit-too-low" };
