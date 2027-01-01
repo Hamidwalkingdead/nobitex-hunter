@@ -65,6 +65,10 @@ class AIDeskTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             size_agent(dict(GOOD, ask=float("nan")), 1000)
 
+    def test_sizing_rejects_stop_loss_above_risk_budget(self):
+        with self.assertRaisesRegex(ValueError, "exceeds the configured risk budget"):
+            size_agent(GOOD, 1000, stop_fraction=0.02, max_loss_fraction=0.005)
+
     def test_invalid_sizing_blocks_even_when_risk_gate_is_open(self):
         result = evaluate_candidate(dict(GOOD, ask=float("nan")),
                                     STATE, [], 10_000_000)
