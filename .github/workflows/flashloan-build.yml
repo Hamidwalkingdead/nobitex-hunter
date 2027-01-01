@@ -1,0 +1,25 @@
+name: Flash-loan contract build
+
+on:
+  push:
+    paths:
+      - "flashloan-arbitrage/**"
+      - ".github/workflows/flashloan-build.yml"
+  pull_request:
+    paths:
+      - "flashloan-arbitrage/**"
+      - ".github/workflows/flashloan-build.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: flashloan-arbitrage
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: foundry-rs/foundry-toolchain@v1
+      - name: Compile contracts
+        run: forge build
