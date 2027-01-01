@@ -4,6 +4,7 @@ import { calculateGrossProfit, applySlippage } from "./math.js";
 
 const ROUTER_ABI = ["function getAmountsOut(uint amountIn,address[] path) view returns (uint[] amounts)"];
 const POOL_ABI = ["function FLASHLOAN_PREMIUM_TOTAL() view returns (uint128)"];
+const ERC20_ABI = ["function balanceOf(address) view returns (uint256)"];
 const EXECUTOR_ABI = [
   "function owner() view returns (address)",
   "function startArbitrage(address asset,address intermediate,uint256 amount,uint256 minProfit,uint256 minIntermediateOut,uint256 minAssetOut,uint256 deadline)"
@@ -35,6 +36,8 @@ async function quoteRoute(provider, pool, route, weth, minNetProfit) {
   const midOut = leg1[leg1.length - 1];
   const leg2 = await routerB.getAmountsOut(midOut, [route.intermediate, route.asset]);
   const finalOut = leg2[leg2.length - 1];
+  const available = await new Contract(route.asset, ERC20_ABI, provider).balanceOf(await pool.getAddress());
+  if (available < route.amount) return { asset: route.asset, intermediate: route.intermediate, amount: route.amount.toString(), availableLiquidity: available.toString(), status: "insufficient-aave-liquidity" };
   const premiumBps = BigInt(await pool.FLASHLOAN_PREMIUM_TOTAL());
   const premium = route.amount * premiumBps / 10000n;
   const gross = calculateGrossProfit({ amountIn: route.amount, amountOut: finalOut, premium });
