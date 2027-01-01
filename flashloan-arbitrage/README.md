@@ -1,7 +1,7 @@
 # FlashLoan Arbitrage — Aave V3
 
 An experimental Aave V3 flash-loan arbitrage system with:
-- a Solidity executor for one atomic token A → token B → token A route across two V2-compatible DEX routers;
+- a Solidity executor for atomic token A → token B → token A routes in either direction across the configured two V2-compatible DEX routers;
 - a Node.js scanner that quotes both legs, reads Aave's current flash-loan premium, checks pool token liquidity and calculates gross profit;
 - an opt-in execution path that checks the owner wallet, estimates gas, applies a conservative gas buffer and checks native gas balance;
 - Foundry contract tests and Node.js arithmetic/slippage tests.
@@ -32,7 +32,7 @@ npm install
 npm run scan
 ```
 
-The scanner prints a JSON line for each route every 15 seconds. Possible statuses include insufficient Aave liquidity, manual gas valuation required, below minimum, or quoted. A quoted route is only a candidate based on current router quotes; it is not proof that a transaction will remain profitable after state changes.
+The scanner tests both router directions and a five-size WETH loan ladder, printing a JSON line for each route/size every 15 seconds. A scan-only GitHub Actions monitor also runs every five minutes. Possible statuses include insufficient Aave liquidity, manual gas valuation required, below minimum, or quoted. A quoted route is only a candidate based on current router quotes; it is not proof that a transaction will remain profitable after state changes.
 
 ## Local deployment (advanced; not performed automatically)
 
@@ -46,7 +46,7 @@ The script defaults to the configured Arbitrum One Aave/Sushi/Camelot addresses,
 
 Never paste a seed phrase or private key into ChatGPT, GitHub, a source file, or a shared screenshot. Deployment requires native ETH on Arbitrum for gas. Verify all addresses from official protocol documentation and simulate on a fork before deployment.
 
-After deployment, set `EXECUTOR_ADDRESS` in `bot/.env`. Do not enable live mode until the contract has passed tests, its deployment has been verified on-chain, and its route has been simulated on a fork. Live mode requires `LIVE_EXECUTION=true` and a local `PRIVATE_KEY`; it is deliberately not enabled by the example config.
+After deployment, set `EXECUTOR_ADDRESS` and the same wallet's `PRIVATE_KEY` in `bot/.env`. The contract can execute either router direction; the scanner checks that its route matches the deployed contract's router pair. Do not enable live mode until the contract has passed tests, its deployment has been verified on-chain, and both directions have been simulated on a fork. Live mode requires `LIVE_EXECUTION=true`; it is deliberately not enabled by the example config. When running locally in live mode, the bot continues scanning every 15 seconds and stops after at most one submitted trade per scan cycle.
 
 ## Safety and limitations
 
