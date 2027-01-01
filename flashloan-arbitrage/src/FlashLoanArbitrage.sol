@@ -67,7 +67,8 @@ contract FlashLoanArbitrage is IFlashLoanSimpleReceiver {
         uint256 minProfit,
         uint256 minIntermediateOut,
         uint256 minAssetOut,
-        uint256 deadline
+        uint256 deadline,
+        bool reverse
     ) external onlyOwner {
         if (asset == address(0) || intermediate == address(0) || asset == intermediate || amount == 0 || deadline <= block.timestamp) revert InvalidRoute();
         if (inFlashLoan) revert InvalidCallback();
@@ -75,7 +76,7 @@ contract FlashLoanArbitrage is IFlashLoanSimpleReceiver {
         activeAsset = asset;
         activeAmount = amount;
         startingBalance = IERC20(asset).balanceOf(address(this));
-        bytes memory params = abi.encode(intermediate, minProfit, minIntermediateOut, minAssetOut, deadline);
+        bytes memory params = abi.encode(intermediate, minProfit, minIntermediateOut, minAssetOut, deadline, reverse);
         POOL.flashLoanSimple(address(this), asset, amount, params, 0);
         inFlashLoan = false;
         activeAsset = address(0);
@@ -92,26 +93,28 @@ contract FlashLoanArbitrage is IFlashLoanSimpleReceiver {
         if (msg.sender != address(POOL)) revert NotPool();
         if (initiator != address(this) || !inFlashLoan || asset != activeAsset || amount != activeAmount) revert InvalidCallback();
 
-        (address intermediate, uint256 minProfit, uint256 minIntermediateOut, uint256 minAssetOut, uint256 deadline) =
-            abi.decode(params, (address, uint256, uint256, uint256, uint256));
+        (address intermediate, uint256 minProfit, uint256 minIntermediateOut, uint256 minAssetOut, uint256 deadline, bool reverse) =
+            abi.decode(params, (address, uint256, uint256, uint256, uint256, bool));
         if (intermediate == address(0) || intermediate == asset || deadline < block.timestamp) revert InvalidRoute();
 
+        IUniV2Router firstRouter = reverse ? routerB : routerA;
+        IUniV2Router secondRouter = reverse ? routerA : routerB;
         IERC20 tokenIn = IERC20(asset);
         IERC20 tokenMid = IERC20(intermediate);
-        tokenIn.forceApprove(address(routerA), amount);
+        tokenIn.forceApprove(address(firstRouter), amount);
         address[] memory firstPath = new address[](2);
         firstPath[0] = asset;
         firstPath[1] = intermediate;
-        uint256[] memory firstAmounts = routerA.swapExactTokensForTokens(amount, minIntermediateOut, firstPath, address(this), deadline);
-        tokenIn.forceApprove(address(routerA), 0);
+        uint256[] memory firstAmounts = firstRouter.swapExactTokensForTokens(amount, minIntermediateOut, firstPath, address(this), deadline);
+        tokenIn.forceApprove(address(firstRouter), 0);
 
         uint256 midAmount = firstAmounts[firstAmounts.length - 1];
-        tokenMid.forceApprove(address(routerB), midAmount);
+        tokenMid.forceApprove(address(secondRouter), midAmount);
         address[] memory secondPath = new address[](2);
         secondPath[0] = intermediate;
         secondPath[1] = asset;
-        routerB.swapExactTokensForTokens(midAmount, minAssetOut, secondPath, address(this), deadline);
-        tokenMid.forceApprove(address(routerB), 0);
+        secondRouter.swapExactTokensForTokens(midAmount, minAssetOut, secondPath, address(this), deadline);
+        tokenMid.forceApprove(address(secondRouter), 0);
 
         uint256 repayment = amount + premium;
         uint256 balance = tokenIn.balanceOf(address(this));
