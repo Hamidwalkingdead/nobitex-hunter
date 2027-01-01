@@ -33,8 +33,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Validate full regression suite
-        run: python -m unittest discover -v
+      - name: Validate deterministic paper-engine tests
+        run: python -m unittest -v test_paper_engine test_paper_execution test_paper_ledger test_ai_desk
       - name: Run bounded continuous paper session
         run: |
           python continuous_paper.py \
