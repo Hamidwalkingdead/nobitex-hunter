@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateGrossProfit, calculateNetProfit, applySlippage } from "../src/math.js";
+import { calculateGrossProfit, calculateNetProfit, calculateAavePremium, applySlippage } from "../src/math.js";
 test("gross profit deducts flash premium",()=>assert.equal(calculateGrossProfit({amountIn:1000n,amountOut:1100n,premium:5n}),95n));
 test("loss route has zero profit",()=>assert.equal(calculateGrossProfit({amountIn:1000n,amountOut:990n,premium:5n}),0n));
 test("net profit deducts gas",()=>assert.equal(calculateNetProfit({amountIn:1000n,amountOut:1100n,premium:5n,gasCost:20n}),75n));
 test("slippage uses integer floor",()=>assert.equal(applySlippage(10000n,30),9970n));
 test("invalid slippage is rejected",()=>assert.throws(()=>applySlippage(100n,10000)));
+test("Aave premium uses half-up percentage rounding",()=>assert.equal(calculateAavePremium(10000n,5n),5n));
+test("Aave premium rounds a fractional wei upward at half",()=>assert.equal(calculateAavePremium(1000n,5n),1n));
