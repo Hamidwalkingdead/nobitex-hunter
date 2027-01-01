@@ -67,14 +67,20 @@ async function maybeExecute(provider, executor, route, quote, slippageBps, minNe
     route.asset, route.intermediate, route.amount, 1n, minMid, minOut, deadline
   );
   const gasEstimate = await provider.estimateGas({ ...call, from: signerAddress });
-  const gasCost = gasEstimate * effectiveGasPrice;
+  // Conservative buffer: Arbitrum L1 data fees and fee movement can exceed a simple
+  // gasLimit × gasPrice estimate. This is a guardrail, not a guarantee.
+  const gasCost = gasEstimate * effectiveGasPrice * 3n;
+  const nativeBalance = await provider.getBalance(signerAddress);
+  if (nativeBalance < gasCost) {
+    return { ...quote, gasEstimate: gasEstimate.toString(), bufferedGasCost: gasCost.toString(), nativeBalance: nativeBalance.toString(), execution: "skipped-insufficient-native-gas" };
+  }
   const minProfit = gasCost + minNetProfit;
   if (BigInt(quote.grossProfit) < minProfit) {
     return { ...quote, gasEstimate: gasEstimate.toString(), gasCost: gasCost.toString(), execution: "skipped-net-profit-too-low" };
   }
   const tx = await executor.connect(signer).startArbitrage(
     route.asset, route.intermediate, route.amount, minProfit, minMid, minOut, deadline,
-    { gasLimit: gasEstimate * 120n / 100n }
+    { gasLimit: gasEstimate * 150n / 100n }
   );
   const receipt = await tx.wait();
   return { ...quote, gasEstimate: gasEstimate.toString(), gasCost: gasCost.toString(), txHash: tx.hash, receiptStatus: receipt.status, execution: "transaction-mined" };
