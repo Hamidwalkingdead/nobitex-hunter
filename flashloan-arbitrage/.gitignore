@@ -1,0 +1,6 @@
+.env
+bot/.env
+out/
+cache/
+broadcast/
+lib/
