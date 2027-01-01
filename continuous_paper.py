@@ -160,3 +160,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# Session startup uses deterministic paper-only tests; public-data backtests run separately.
