@@ -9,7 +9,7 @@ const EXECUTOR_ABI = [
   "function owner() view returns (address)",
   "function routerA() view returns (address)",
   "function routerB() view returns (address)",
-  "function startArbitrage(address asset,address intermediate,uint256 amount,uint256 minProfit,uint256 minIntermediateOut,uint256 minAssetOut,uint256 deadline)"
+  "function startArbitrage(address asset,address intermediate,uint256 amount,uint256 minProfit,uint256 minIntermediateOut,uint256 minAssetOut,uint256 deadline,bool reverse)"
 ];
 
 function required(name) {
@@ -29,7 +29,7 @@ function routesFromEnv() {
     if (amounts.length === 0 || amounts.some(amount => amount <= 0n)) throw new Error("Route " + i + " has invalid amounts");
     return {
       asset: getAddress(r.asset), intermediate: getAddress(r.intermediate),
-      routerA: getAddress(r.routerA), routerB: getAddress(r.routerB), amounts
+      routerA: getAddress(r.routerA), routerB: getAddress(r.routerB), reverse: Boolean(r.reverse ?? false), amounts
     };
   });
 }
@@ -63,7 +63,9 @@ async function maybeExecute(provider, executor, route, quote, slippageBps, minNe
     throw new Error("Wallet is not the executor owner");
   }
   const [configuredRouterA, configuredRouterB] = await Promise.all([executor.routerA(), executor.routerB()]);
-  if (route.routerA.toLowerCase() !== configuredRouterA.toLowerCase() || route.routerB.toLowerCase() !== configuredRouterB.toLowerCase()) {
+  const expectedFirstRouter = route.reverse ? configuredRouterB : configuredRouterA;
+  const expectedSecondRouter = route.reverse ? configuredRouterA : configuredRouterB;
+  if (route.routerA.toLowerCase() !== expectedFirstRouter.toLowerCase() || route.routerB.toLowerCase() !== expectedSecondRouter.toLowerCase()) {
     return { ...quote, execution: "skipped-executor-router-mismatch" };
   }
   const fee = await provider.getFeeData();
@@ -73,7 +75,7 @@ async function maybeExecute(provider, executor, route, quote, slippageBps, minNe
   const minOut = applySlippage(BigInt(quote.assetOut), slippageBps);
   const deadline = Math.floor(Date.now() / 1000) + deadlineSeconds;
   const call = await executor.startArbitrage.populateTransaction(
-    route.asset, route.intermediate, route.amount, 1n, minMid, minOut, deadline
+    route.asset, route.intermediate, route.amount, 1n, minMid, minOut, deadline, route.reverse
   );
   const gasEstimate = await provider.estimateGas({ ...call, from: signerAddress });
   // Conservative buffer: Arbitrum L1 data fees and fee movement can exceed a simple
@@ -88,7 +90,7 @@ async function maybeExecute(provider, executor, route, quote, slippageBps, minNe
     return { ...quote, gasEstimate: gasEstimate.toString(), gasCost: gasCost.toString(), execution: "skipped-net-profit-too-low" };
   }
   const tx = await executor.connect(signer).startArbitrage(
-    route.asset, route.intermediate, route.amount, minProfit, minMid, minOut, deadline,
+    route.asset, route.intermediate, route.amount, minProfit, minMid, minOut, deadline, route.reverse,
     { gasLimit: gasEstimate * 150n / 100n }
   );
   const receipt = await tx.wait();
