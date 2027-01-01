@@ -1,6 +1,8 @@
 name: Nobitex continuous paper trading
 
 on:
+  schedule:
+    - cron: "0 */6 * * *"
   push:
     branches:
       - feature/ai-desk-paper-v1
@@ -41,7 +43,7 @@ jobs:
         run: |
           python continuous_paper.py \
             --duration-seconds 20700 \
-            --interval-seconds 300 \
+            --interval-seconds 60 \
             --initial-balance-rls 500000000 \
             --trade-size-rls 100000000 \
             --top 15
