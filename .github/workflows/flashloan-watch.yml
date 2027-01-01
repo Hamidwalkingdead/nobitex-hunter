@@ -1,0 +1,35 @@
+name: Flash-loan opportunity monitor
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - "flashloan-arbitrage/**"
+      - ".github/workflows/flashloan-watch.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    defaults:
+      run:
+        working-directory: flashloan-arbitrage/bot
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install scanner
+        run: npm install
+      - name: Configure scan-only preset
+        run: cp arbitrum-one.env.example .env
+      - name: Scan live Arbitrum quotes once
+        env:
+          SCAN_ONCE: "true"
+          LIVE_EXECUTION: "false"
+        run: npm run scan
