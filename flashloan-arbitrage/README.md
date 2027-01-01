@@ -17,7 +17,7 @@ borrow token A from Aave V3 → swap A to B on router A → swap B back to A on 
 Install Foundry, then from this directory:
 
 ```bash
-forge install OpenZeppelin/openzeppelin-contracts --no-commit
+forge install OpenZeppelin/openzeppelin-contracts@v4.9.6 --no-commit
 forge install aave/aave-v3-core --no-commit
 forge build
 ```
