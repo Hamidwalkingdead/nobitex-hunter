@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { Contract, JsonRpcProvider, Wallet, getAddress } from "ethers";
-import { calculateGrossProfit, applySlippage } from "./math.js";
+import { calculateGrossProfit, calculateAavePremium, applySlippage } from "./math.js";
 
 const ROUTER_ABI = ["function getAmountsOut(uint amountIn,address[] path) view returns (uint[] amounts)"];
 const POOL_ABI = ["function FLASHLOAN_PREMIUM_TOTAL() view returns (uint128)"];
@@ -39,7 +39,7 @@ async function quoteRoute(provider, pool, route, weth, minNetProfit) {
   const available = await new Contract(route.asset, ERC20_ABI, provider).balanceOf(await pool.getAddress());
   if (available < route.amount) return { asset: route.asset, intermediate: route.intermediate, amount: route.amount.toString(), availableLiquidity: available.toString(), status: "insufficient-aave-liquidity" };
   const premiumBps = BigInt(await pool.FLASHLOAN_PREMIUM_TOTAL());
-  const premium = route.amount * premiumBps / 10000n;
+  const premium = calculateAavePremium(route.amount, premiumBps);
   const gross = calculateGrossProfit({ amountIn: route.amount, amountOut: finalOut, premium });
   const result = {
     asset: route.asset, intermediate: route.intermediate, amount: route.amount.toString(),
