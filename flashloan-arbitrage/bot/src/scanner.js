@@ -127,6 +127,7 @@ async function main() {
   if (process.env.LIVE_EXECUTION === "true" && !executor) throw new Error("EXECUTOR_ADDRESS required for live execution");
   console.log(JSON.stringify({ event: "started", chainId: expectedChain.toString(), routeCount: routes.length, liveExecution: process.env.LIVE_EXECUTION === "true" }));
   for (;;) {
+    scanCycle:
     for (const baseRoute of routes) {
       for (const amount of baseRoute.amounts) {
         const route = { ...baseRoute, amount };
@@ -134,7 +135,7 @@ async function main() {
           let q = await quoteRoute(provider, pool, route, weth, minNet);
           if (q.status === "quoted") q = await maybeExecute(provider, executor, route, q, slip, minNet, deadlineSeconds);
           console.log(JSON.stringify({ time: new Date().toISOString(), ...q }));
-          if (q.execution === "transaction-mined") return;
+          if (q.execution === "transaction-mined") break scanCycle;
         } catch (e) {
           console.error(JSON.stringify({ time: new Date().toISOString(), asset: route.asset, intermediate: route.intermediate, amount: amount.toString(), error: String(e.message ?? e) }));
         }
