@@ -29,15 +29,15 @@ def append_jsonl(path: Path, record: dict) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Continuous Nobitex paper trading only")
-    parser.add_argument("--duration-seconds", type=int, default=20_700)
+    parser.add_argument("--duration-seconds", type=int, default=21_000)
     parser.add_argument("--interval-seconds", type=int, default=60)
     parser.add_argument("--initial-balance-rls", type=float, default=500_000_000)
     parser.add_argument("--trade-size-rls", type=float, default=100_000_000)
     parser.add_argument("--top", type=int, default=15)
     parser.add_argument("--data-dir", default="runtime/paper-v2")
     args = parser.parse_args()
-    if args.duration_seconds < 300 or args.duration_seconds > 20_700:
-        parser.error("duration must be between 300 and 20700 seconds")
+    if args.duration_seconds < 300 or args.duration_seconds > 21_000:
+        parser.error("duration must be between 300 and 21000 seconds")
     if args.interval_seconds < 60 or args.interval_seconds > 3600:
         parser.error("interval must be between 60 and 3600 seconds")
     if not math.isfinite(args.initial_balance_rls) or args.initial_balance_rls <= 0:
