@@ -1,0 +1,109 @@
+import "dotenv/config";
+import { Contract, JsonRpcProvider, Wallet, getAddress } from "ethers";
+import { calculateGrossProfit, applySlippage } from "./math.js";
+
+const ROUTER_ABI = ["function getAmountsOut(uint amountIn,address[] path) view returns (uint[] amounts)"];
+const POOL_ABI = ["function FLASHLOAN_PREMIUM_TOTAL() view returns (uint128)"];
+const EXECUTOR_ABI = [
+  "function owner() view returns (address)",
+  "function startArbitrage(address asset,address intermediate,uint256 amount,uint256 minProfit,uint256 minIntermediateOut,uint256 minAssetOut,uint256 deadline)"
+];
+
+function required(name) {
+  const value = process.env[name];
+  if (!value) throw new Error("Missing environment variable: " + name);
+  return value;
+}
+function routesFromEnv() {
+  const data = JSON.parse(required("ROUTES_JSON"));
+  if (!Array.isArray(data) || data.length === 0) throw new Error("ROUTES_JSON must be a non-empty array");
+  return data.map((r, i) => {
+    for (const k of ["asset", "intermediate", "routerA", "routerB", "amount"]) {
+      if (r[k] === undefined) throw new Error("Route " + i + " missing " + k);
+    }
+    return {
+      asset: getAddress(r.asset), intermediate: getAddress(r.intermediate),
+      routerA: getAddress(r.routerA), routerB: getAddress(r.routerB), amount: BigInt(r.amount)
+    };
+  });
+}
+async function quoteRoute(provider, pool, route, weth, minNetProfit) {
+  if (route.asset === route.intermediate || route.amount <= 0n) throw new Error("Invalid route");
+  const routerA = new Contract(route.routerA, ROUTER_ABI, provider);
+  const routerB = new Contract(route.routerB, ROUTER_ABI, provider);
+  const leg1 = await routerA.getAmountsOut(route.amount, [route.asset, route.intermediate]);
+  const midOut = leg1[leg1.length - 1];
+  const leg2 = await routerB.getAmountsOut(midOut, [route.intermediate, route.asset]);
+  const finalOut = leg2[leg2.length - 1];
+  const premiumBps = BigInt(await pool.FLASHLOAN_PREMIUM_TOTAL());
+  const premium = route.amount * premiumBps / 10000n;
+  const gross = calculateGrossProfit({ amountIn: route.amount, amountOut: finalOut, premium });
+  const result = {
+    asset: route.asset, intermediate: route.intermediate, amount: route.amount.toString(),
+    intermediateOut: midOut.toString(), assetOut: finalOut.toString(),
+    premiumBps: premiumBps.toString(), premium: premium.toString(), grossProfit: gross.toString()
+  };
+  if (route.asset !== weth) return { ...result, status: "manual-gas-valuation-required" };
+  if (gross <= minNetProfit) return { ...result, status: "below-minimum-before-gas" };
+  return { ...result, status: "quoted" };
+}
+async function maybeExecute(provider, executor, route, quote, slippageBps, minNetProfit, deadlineSeconds) {
+  if (process.env.LIVE_EXECUTION !== "true") return { ...quote, execution: "scan-only" };
+  const signer = new Wallet(required("PRIVATE_KEY"), provider);
+  const signerAddress = await signer.getAddress();
+  if (signerAddress.toLowerCase() !== (await executor.owner()).toLowerCase()) {
+    throw new Error("Wallet is not the executor owner");
+  }
+  const fee = await provider.getFeeData();
+  if (fee.gasPrice === null) throw new Error("Gas price unavailable; refusing execution");
+  const minMid = applySlippage(BigInt(quote.intermediateOut), slippageBps);
+  const minOut = applySlippage(BigInt(quote.assetOut), slippageBps);
+  const deadline = Math.floor(Date.now() / 1000) + deadlineSeconds;
+  const call = await executor.startArbitrage.populateTransaction(
+    route.asset, route.intermediate, route.amount, 1n, minMid, minOut, deadline
+  );
+  const gasEstimate = await provider.estimateGas({ ...call, from: signerAddress });
+  const gasCost = gasEstimate * fee.gasPrice;
+  const minProfit = gasCost + minNetProfit;
+  if (BigInt(quote.grossProfit) < minProfit) {
+    return { ...quote, gasEstimate: gasEstimate.toString(), gasCost: gasCost.toString(), execution: "skipped-net-profit-too-low" };
+  }
+  const tx = await executor.connect(signer).startArbitrage(
+    route.asset, route.intermediate, route.amount, minProfit, minMid, minOut, deadline,
+    { gasLimit: gasEstimate * 120n / 100n }
+  );
+  const receipt = await tx.wait();
+  return { ...quote, gasEstimate: gasEstimate.toString(), gasCost: gasCost.toString(), txHash: tx.hash, receiptStatus: receipt.status, execution: "transaction-mined" };
+}
+async function main() {
+  const provider = new JsonRpcProvider(required("RPC_URL"));
+  const expectedChain = BigInt(required("CHAIN_ID"));
+  const network = await provider.getNetwork();
+  if (network.chainId !== expectedChain) throw new Error("RPC chain ID mismatch");
+  const pool = new Contract(getAddress(required("AAVE_POOL")), POOL_ABI, provider);
+  const weth = getAddress(required("WETH_ADDRESS"));
+  const executorAddress = process.env.EXECUTOR_ADDRESS;
+  const executor = executorAddress ? new Contract(getAddress(executorAddress), EXECUTOR_ABI, provider) : null;
+  const routes = routesFromEnv();
+  const slip = Number(process.env.SLIPPAGE_BPS ?? "30");
+  if (!Number.isInteger(slip) || slip < 0 || slip >= 10000) throw new Error("Invalid SLIPPAGE_BPS");
+  const minNet = BigInt(process.env.MIN_NET_PROFIT_WEI ?? "0");
+  const interval = Number(process.env.SCAN_INTERVAL_MS ?? "15000");
+  const deadlineSeconds = Number(process.env.TX_DEADLINE_SECONDS ?? "90");
+  if (!Number.isInteger(interval) || interval < 1000) throw new Error("SCAN_INTERVAL_MS must be >= 1000");
+  if (process.env.LIVE_EXECUTION === "true" && !executor) throw new Error("EXECUTOR_ADDRESS required for live execution");
+  console.log(JSON.stringify({ event: "started", chainId: expectedChain.toString(), routeCount: routes.length, liveExecution: process.env.LIVE_EXECUTION === "true" }));
+  for (;;) {
+    for (const route of routes) {
+      try {
+        let q = await quoteRoute(provider, pool, route, weth, minNet);
+        if (q.status === "quoted") q = await maybeExecute(provider, executor, route, q, slip, minNet, deadlineSeconds);
+        console.log(JSON.stringify({ time: new Date().toISOString(), ...q }));
+      } catch (e) {
+        console.error(JSON.stringify({ time: new Date().toISOString(), asset: route.asset, intermediate: route.intermediate, error: String(e.message ?? e) }));
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, interval));
+  }
+}
+main().catch(e => { console.error(e); process.exitCode = 1; });
