@@ -7,6 +7,8 @@ const POOL_ABI = ["function FLASHLOAN_PREMIUM_TOTAL() view returns (uint128)"];
 const ERC20_ABI = ["function balanceOf(address) view returns (uint256)"];
 const EXECUTOR_ABI = [
   "function owner() view returns (address)",
+  "function routerA() view returns (address)",
+  "function routerB() view returns (address)",
   "function startArbitrage(address asset,address intermediate,uint256 amount,uint256 minProfit,uint256 minIntermediateOut,uint256 minAssetOut,uint256 deadline)"
 ];
 
@@ -59,6 +61,10 @@ async function maybeExecute(provider, executor, route, quote, slippageBps, minNe
   const signerAddress = await signer.getAddress();
   if (signerAddress.toLowerCase() !== (await executor.owner()).toLowerCase()) {
     throw new Error("Wallet is not the executor owner");
+  }
+  const [configuredRouterA, configuredRouterB] = await Promise.all([executor.routerA(), executor.routerB()]);
+  if (route.routerA.toLowerCase() !== configuredRouterA.toLowerCase() || route.routerB.toLowerCase() !== configuredRouterB.toLowerCase()) {
+    return { ...quote, execution: "skipped-executor-router-mismatch" };
   }
   const fee = await provider.getFeeData();
   const effectiveGasPrice = fee.gasPrice ?? fee.maxFeePerGas;
