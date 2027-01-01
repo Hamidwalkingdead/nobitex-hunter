@@ -78,6 +78,13 @@ contract FlashLoanArbitrageTest {
         require(asset.balanceOf(address(executor)) == 0, "dust left");
     }
 
+    function testReverseRouterDirectionRepaysAndPaysSurplus() public {
+        executor.startArbitrage(address(asset), address(intermediate), 1000, 50, 1100, 1100, block.timestamp + 100, true);
+        require(asset.balanceOf(address(this)) == 99, "wrong reverse profit");
+        require(asset.balanceOf(address(pool)) == 1001, "reverse loan not repaid");
+        require(asset.balanceOf(address(executor)) == 0, "reverse dust left");
+    }
+
     function testUnprofitableLoanRevertsAtomically() public {
         routerB = new MockRouter(1, 1);
         executor = new FlashLoanArbitrage(address(pool), address(routerA), address(routerB), address(this));
