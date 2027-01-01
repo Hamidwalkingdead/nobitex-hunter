@@ -14,6 +14,7 @@ on:
       - "scanner.py"
       - "volatility_strategy.py"
       - "test_volatility_strategy.py"
+      - "test_backtest.py"
       - ".github/workflows/continuous-paper.yml"
   workflow_dispatch:
 
