@@ -36,16 +36,15 @@ The scanner prints a JSON line for each route every 15 seconds. Possible statuse
 
 ## Local deployment (advanced; not performed automatically)
 
-From this directory, set these environment variables in your own terminal only:
-- `RPC_URL`, `PRIVATE_KEY`, `AAVE_POOL`, `ROUTER_A`, `ROUTER_B`, `OWNER_ADDRESS`.
-
-Then run:
+From this directory, run:
 
 ```bash
 bash ./deploy.sh
 ```
 
-Never paste a seed phrase or private key into ChatGPT, GitHub, a source file, or a shared screenshot. Deployment requires native chain currency for gas. Verify all addresses from official protocol documentation and simulate on a fork before deployment.
+The script defaults to the configured Arbitrum One Aave/Sushi/Camelot addresses, verifies chain ID 42161, derives the owner address from the key, and asks for the word `DEPLOY` before broadcasting. It prompts for the private key without echoing it. Use a dedicated wallet, not your everyday wallet.
+
+Never paste a seed phrase or private key into ChatGPT, GitHub, a source file, or a shared screenshot. Deployment requires native ETH on Arbitrum for gas. Verify all addresses from official protocol documentation and simulate on a fork before deployment.
 
 After deployment, set `EXECUTOR_ADDRESS` in `bot/.env`. Do not enable live mode until the contract has passed tests, its deployment has been verified on-chain, and its route has been simulated on a fork. Live mode requires `LIVE_EXECUTION=true` and a local `PRIVATE_KEY`; it is deliberately not enabled by the example config.
 
