@@ -86,10 +86,24 @@ async function maybeExecute(provider, executor, route, quote, slippageBps, minNe
   return { ...quote, gasEstimate: gasEstimate.toString(), gasCost: gasCost.toString(), txHash: tx.hash, receiptStatus: receipt.status, execution: "transaction-mined" };
 }
 async function main() {
-  const provider = new JsonRpcProvider(required("RPC_URL"));
   const expectedChain = BigInt(required("CHAIN_ID"));
-  const network = await provider.getNetwork();
-  if (network.chainId !== expectedChain) throw new Error("RPC chain ID mismatch");
+  const rpcUrls = (process.env.RPC_URLS ?? required("RPC_URL")).split(",").map(x => x.trim()).filter(Boolean);
+  let provider;
+  const rpcErrors = [];
+  for (const url of rpcUrls) {
+    const candidate = new JsonRpcProvider(url);
+    try {
+      const network = await candidate.getNetwork();
+      if (network.chainId !== expectedChain) throw new Error("chain ID " + network.chainId + " does not match " + expectedChain);
+      provider = candidate;
+      console.log(JSON.stringify({ event: "rpc-connected", url, chainId: network.chainId.toString() }));
+      break;
+    } catch (e) {
+      rpcErrors.push(url + ": " + String(e.message ?? e));
+      candidate.destroy();
+    }
+  }
+  if (!provider) throw new Error("All RPC endpoints failed: " + rpcErrors.join(" | "));
   const pool = new Contract(getAddress(required("AAVE_POOL")), POOL_ABI, provider);
   const weth = getAddress(required("WETH_ADDRESS"));
   const executorAddress = process.env.EXECUTOR_ADDRESS;
