@@ -30,6 +30,7 @@ contract FlashLoanArbitrage is IFlashLoanSimpleReceiver {
     bool private inFlashLoan;
     address private activeAsset;
     uint256 private startingBalance;
+    uint256 private activeAmount;
 
     error NotOwner();
     error NotPool();
@@ -48,6 +49,7 @@ contract FlashLoanArbitrage is IFlashLoanSimpleReceiver {
     constructor(address pool, address firstRouter, address secondRouter, address initialOwner) {
         require(pool != address(0) && firstRouter != address(0) && secondRouter != address(0) && initialOwner != address(0), "zero address");
         require(firstRouter != secondRouter, "routers must differ");
+        require(pool.code.length > 0 && firstRouter.code.length > 0 && secondRouter.code.length > 0, "address has no code");
         POOL = IPool(pool);
         routerA = IUniV2Router(firstRouter);
         routerB = IUniV2Router(secondRouter);
@@ -72,11 +74,13 @@ contract FlashLoanArbitrage is IFlashLoanSimpleReceiver {
         if (inFlashLoan) revert InvalidCallback();
         inFlashLoan = true;
         activeAsset = asset;
+        activeAmount = amount;
         startingBalance = IERC20(asset).balanceOf(address(this));
         bytes memory params = abi.encode(intermediate, minProfit, minIntermediateOut, minAssetOut, deadline);
         POOL.flashLoanSimple(address(this), asset, amount, params, 0);
         inFlashLoan = false;
         activeAsset = address(0);
+        activeAmount = 0;
     }
 
     function executeOperation(
@@ -87,7 +91,7 @@ contract FlashLoanArbitrage is IFlashLoanSimpleReceiver {
         bytes calldata params
     ) external override returns (bool) {
         if (msg.sender != address(POOL)) revert NotPool();
-        if (initiator != address(this) || !inFlashLoan || asset != activeAsset) revert InvalidCallback();
+        if (initiator != address(this) || !inFlashLoan || asset != activeAsset || amount != activeAmount) revert InvalidCallback();
 
         (address intermediate, uint256 minProfit, uint256 minIntermediateOut, uint256 minAssetOut, uint256 deadline) =
             abi.decode(params, (address, uint256, uint256, uint256, uint256));
