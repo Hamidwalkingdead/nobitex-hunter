@@ -3,6 +3,7 @@ pragma solidity ^0.8.24;
 
 import {IPool} from "@aave/core-v3/contracts/interfaces/IPool.sol";
 import {IPoolAddressesProvider} from "@aave/core-v3/contracts/interfaces/IPoolAddressesProvider.sol";
+import {IPoolAddressesProvider} from "@aave/core-v3/contracts/interfaces/IPoolAddressesProvider.sol";
 import {IFlashLoanSimpleReceiver} from "@aave/core-v3/contracts/flashloan/interfaces/IFlashLoanSimpleReceiver.sol";
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
@@ -26,6 +27,9 @@ contract FlashLoanArbitrage is IFlashLoanSimpleReceiver {
     IUniV2Router public immutable routerA;
     IUniV2Router public immutable routerB;
     address public owner;
+    bool private inFlashLoan;
+    address private activeAsset;
+    uint256 private startingBalance;
 
     error NotOwner();
     error NotPool();
@@ -65,8 +69,14 @@ contract FlashLoanArbitrage is IFlashLoanSimpleReceiver {
         uint256 deadline
     ) external onlyOwner {
         if (asset == address(0) || intermediate == address(0) || asset == intermediate || amount == 0 || deadline <= block.timestamp) revert InvalidRoute();
+        if (inFlashLoan) revert InvalidCallback();
+        inFlashLoan = true;
+        activeAsset = asset;
+        startingBalance = IERC20(asset).balanceOf(address(this));
         bytes memory params = abi.encode(intermediate, minProfit, minIntermediateOut, minAssetOut, deadline);
         POOL.flashLoanSimple(address(this), asset, amount, params, 0);
+        inFlashLoan = false;
+        activeAsset = address(0);
     }
 
     function executeOperation(
@@ -77,7 +87,7 @@ contract FlashLoanArbitrage is IFlashLoanSimpleReceiver {
         bytes calldata params
     ) external override returns (bool) {
         if (msg.sender != address(POOL)) revert NotPool();
-        if (initiator != address(this)) revert InvalidCallback();
+        if (initiator != address(this) || !inFlashLoan || asset != activeAsset) revert InvalidCallback();
 
         (address intermediate, uint256 minProfit, uint256 minIntermediateOut, uint256 minAssetOut, uint256 deadline) =
             abi.decode(params, (address, uint256, uint256, uint256, uint256));
@@ -102,7 +112,8 @@ contract FlashLoanArbitrage is IFlashLoanSimpleReceiver {
 
         uint256 repayment = amount + premium;
         uint256 balance = tokenIn.balanceOf(address(this));
-        uint256 profit = balance > repayment ? balance - repayment : 0;
+        uint256 requiredBalance = startingBalance + repayment;
+        uint256 profit = balance > requiredBalance ? balance - requiredBalance : 0;
         if (profit < minProfit) revert InsufficientProfit(profit, minProfit);
 
         if (profit != 0) tokenIn.safeTransfer(owner, profit);
