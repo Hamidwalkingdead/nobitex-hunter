@@ -1,0 +1,55 @@
+name: Nobitex continuous paper trading
+
+on:
+  push:
+    branches:
+      - feature/ai-desk-paper-v1
+    paths:
+      - "continuous_paper.py"
+      - "paper_engine.py"
+      - "paper_execution.py"
+      - "paper_ledger.py"
+      - "execution_model.py"
+      - "market_data.py"
+      - "scanner.py"
+      - "volatility_strategy.py"
+      - "test_volatility_strategy.py"
+      - ".github/workflows/continuous-paper.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nobitex-continuous-paper-v2
+  cancel-in-progress: false
+
+jobs:
+  paper-session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Check out paper engine
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validate deterministic paper-engine tests
+        run: python -m unittest -v test_paper_engine test_paper_execution test_paper_ledger test_ai_desk test_volatility_strategy test_scanner
+      - name: Run bounded continuous paper session
+        run: |
+          python continuous_paper.py \
+            --duration-seconds 20700 \
+            --interval-seconds 60 \
+            --initial-balance-rls 500000000 \
+            --trade-size-rls 100000000 \
+            --top 15
+      - name: Upload paper ledger and cycle reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nobitex-paper-session-${{ github.run_id }}
+          path: runtime/paper-v2/
+          if-no-files-found: warn
+          retention-days: 7

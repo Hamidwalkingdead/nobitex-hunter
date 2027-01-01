@@ -66,6 +66,24 @@ class PaperEngineTests(unittest.TestCase):
         self.assertAlmostEqual(result["cash_balance"], 997.5)
         self.assertEqual(len(read_paper_events(self.events)), 1)
 
+    def test_replayed_signal_after_closed_trade_is_not_reported_as_new_fill(self):
+        buy_time = datetime.now().astimezone().isoformat()
+        commit_event({
+            "event_id": "BUY:btc-rls:1800000000",
+            "time": buy_time, "action": "BUY", "market": "btc-rls",
+            "price": 100, "quantity": 1, "fee": 0.25,
+        }, self.events, self.snapshot, 2000)
+        commit_event({
+            "event_id": "seed-sell",
+            "time": buy_time, "action": "SELL", "market": "btc-rls",
+            "price": 110, "quantity": 1, "fee": 0.275,
+        }, self.events, self.snapshot, 2000)
+        result = self.run_cycle()
+        self.assertEqual(result["entry_fills"], [])
+        self.assertEqual(result["open_position_count"], 0)
+        self.assertEqual(result["ledger_event_count"], 2)
+        self.assertIn("duplicate_signal_event", result["entry_rejections"][0]["reasons"])
+
     def test_existing_position_is_sold_when_net_stop_is_hit(self):
         self.seed_position()
         self.book = {

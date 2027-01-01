@@ -6,6 +6,7 @@ import math
 import time
 from market_data import fetch_all_stats, fetch_all_orderbooks, fetch_orderbook, fetch_closed_ohlcv, select_candidates
 from opportunity import evaluate_opportunity
+from volatility_strategy import evaluate_volatility_breakout
 
 
 def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
@@ -67,13 +68,19 @@ def scan_once(trade_notional=10_000_000, top_n=15, max_spread=0.004,
                 take_profit=take_profit, max_spread=max_spread,
                 min_net_return=min_net_return
             )
+            volatility = evaluate_volatility_breakout(candles)
+            combined_score = round(result["score"] * 0.40 + volatility["score"] * 0.60, 2)
+            combined_reasons = list(dict.fromkeys(result["reasons"] + volatility["reasons"]))
             ranked.append({
                 "market": market,
                 "orderbook_source": book_source,
                 "volume_dst": row["volume_dst"],
-                "score": result["score"],
-                "eligible": result["eligible"],
-                "reasons": result["reasons"],
+                "score": combined_score,
+                "technical_score": result["score"],
+                "volatility_score": volatility["score"],
+                "eligible": result["eligible"] and volatility["eligible"],
+                "reasons": combined_reasons,
+                "volatility_signal": volatility,
                 "bid": best_bid,
                 "ask": best_ask,
                 "spread": result["spread"],

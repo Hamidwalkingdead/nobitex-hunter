@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - audit/v2-engine
+      - feature/ai-desk-paper-v1
   pull_request:
     branches:
       - main
