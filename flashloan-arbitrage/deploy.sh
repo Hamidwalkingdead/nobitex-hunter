@@ -47,6 +47,19 @@ echo "Executor owner: $OWNER_ADDRESS"
 echo "Aave pool: $AAVE_POOL"
 echo "Router A: $ROUTER_A"
 echo "Router B: $ROUTER_B"
+for contract_address in "$AAVE_POOL" "$ROUTER_A" "$ROUTER_B"; do
+  contract_code="$(cast code "$contract_address" --rpc-url "$RPC_URL")"
+  if [[ "$contract_code" == "0x" ]]; then
+    echo "No contract code at $contract_address; refusing deployment." >&2
+    exit 1
+  fi
+done
+NATIVE_BALANCE="$(cast balance "$OWNER_ADDRESS" --rpc-url "$RPC_URL")"
+if [[ "$NATIVE_BALANCE" == "0" ]]; then
+  echo "The deployment wallet has no native ETH for gas." >&2
+  exit 1
+fi
+echo "Wallet native balance (wei): $NATIVE_BALANCE"
 read -r -p "Type DEPLOY to deploy the unaudited contract: " CONFIRM
 if [[ "$CONFIRM" != "DEPLOY" ]]; then
   echo "Deployment cancelled."
